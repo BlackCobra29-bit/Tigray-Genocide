@@ -19,6 +19,30 @@ from .admin_civilian_form import get_admin_civilian_woreda_names
 class LoginCaptchaForm(forms.Form):
     captcha = CaptchaField()
 
+
+class VictimPhotoDateFilters(forms.Form):
+    date_from = forms.DateField(
+        required=False,
+        input_formats=['%Y-%m-%d'],
+        error_messages={'invalid': 'Enter a valid start date.'},
+    )
+    date_to = forms.DateField(
+        required=False,
+        input_formats=['%Y-%m-%d'],
+        error_messages={'invalid': 'Enter a valid end date.'},
+    )
+
+    def clean(self):
+        dates = super().clean()
+        start = dates.get('date_from')
+        end = dates.get('date_to')
+        if not self.errors and bool(start) != bool(end):
+            raise forms.ValidationError('Select a start and end date.')
+        if start and end and end < start:
+            self.add_error('date_to', 'End date must be on or after the start date.')
+        return dates
+
+
 class Civilian_Victim_Form(ModelForm):
     class Meta:
         model = Civilian_victims
@@ -66,12 +90,6 @@ class Civilian_Victim_Form(ModelForm):
 
     def save(self, commit=True):
         instance = super().save(commit=False)
-        gender = self.cleaned_data.get('gender')
-        if self.cleaned_data.get('picture') == 'civilian_victims_pic/default.png' or self.cleaned_data.get('picture') == 'civilian_victims_pic/default_female.jpg':
-            if gender == 'Male':
-              instance.picture = 'civilian_victims_pic/default.png'
-            else:
-              instance.picture = "civilian_victims_pic/default_female.jpg"
         instance.zone = self.cleaned_data['woreda'].zone
         if commit:
             instance.save()
@@ -102,12 +120,6 @@ class Approve_Civilian_Victim_Form(ModelForm):
 
     def save(self, commit=True):
         instance = super().save(commit=False)
-        gender = self.cleaned_data.get('gender')
-        if self.cleaned_data.get('picture') == 'civilian_victims_pic/default.png' or self.cleaned_data.get('picture') == 'civilian_victims_pic/default_female.jpg':
-            if gender == 'Male':
-              instance.picture = 'civilian_victims_pic/default.png'
-            else:
-              instance.picture = "civilian_victims_pic/default_female.jpg"
         instance.date_created = timezone.now()
         instance.zone = Tigray_woreda.objects.get(woreda_name = self.cleaned_data.get('woreda')).zone
         instance.approval = True

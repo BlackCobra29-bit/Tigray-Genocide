@@ -24,16 +24,6 @@
       border: 1px solid #dee2e6;
     }
 
-    .form-group {
-      margin-bottom: 1rem;
-    }
-
-    .btn-default {
-      background-color: #f8f9fa;
-      border-color: #ddd;
-      color: #444;
-    }
-
     #source_link:hover {
       text-decoration: underline;
     }
@@ -92,85 +82,75 @@
     </nav>
   </div>
 
-  <section id="recent-posts" class="recent-posts sections-bg">
+  <section id="recent-posts" class="recent-posts sections-bg" hx-sync="#recent-posts:queue last">
     <div class="container" data-aos="fade-up">
       <div class="row">
         <div class="col-12">
-          <span class="fa fa-check-circle"></span> A compilation of the verified list of civilian victims from
-          different sources : Total number of victims = {{ total_count|intcomma }}
-
-          <br><br>
+          <p class="mb-3">
+            <span class="fa fa-check-circle me-1" aria-hidden="true"></span>
+            A compilation of the verified list of civilian victims from
+            different sources : Total number of victims = {{ total_count|intcomma }}
+          </p>
 
           <form
-            class="row"
-            style="padding-left: 40px; padding-right: 40px;"
+            class="victim-filters mb-4"
             method="get"
             action="{% url 'civilian_victims_by_name' %}"
             hx-boost="false"
             hx-get="{% url 'civilian_victims_by_name' %}"
+            hx-trigger="submit, input delay:400ms from:#victim-name"
             hx-select=".victim-results-fragment"
             hx-target="#victim-results"
             hx-swap="innerHTML"
             hx-push-url="true"
             hx-indicator="#page-shell-indicator"
           >
-            <div class="col-lg-3">
-              <div class="form-group">
-                <label for="victim-perpetrator"><span class="fa fa-search" style="color: blue;"></span> Filter by Atrocity</label>
-                <select class="form-control" id="victim-perpetrator" name="perpetrator" style="height: 34px" onchange="this.form.requestSubmit()">
-                  <option value="">Search By Atrocity</option>
-                  <option value="Died from lack of food" {% if filters.perpetrator == 'Died from lack of food' %}selected{% endif %}>Died from lack of food</option>
-                  <option value="Died from lack of medicine" {% if filters.perpetrator == 'Died from lack of medicine' %}selected{% endif %}>Died from lack of medicine</option>
-                  <option value="Killed by Ethiopian forces" {% if filters.perpetrator == 'Killed by Ethiopian forces' %}selected{% endif %}>Killed by Ethiopian forces</option>
-                  <option value="Killed by Eritrean forces" {% if filters.perpetrator == 'Killed by Eritrean forces' %}selected{% endif %}>Killed by Eritrean forces</option>
-                  <option value="Killed by Ethiopian and Eritrean forces" {% if filters.perpetrator == 'Killed by Ethiopian and Eritrean forces' %}selected{% endif %}>Killed by Ethiopian and Eritrean forces</option>
-                  <option value="Killed by Amhara militiaÂ andÂ Fano" {% if filters.perpetrator == 'Killed by Amhara militiaÂ andÂ Fano' %}selected{% endif %}>Killed by Amhara militiaÂ andÂ Fano</option>
+            <div class="row g-3 align-items-end">
+              <div class="col-md-6 col-lg-3">
+                <label class="form-label small fw-semibold" for="victim-name">Name</label>
+                <input type="search" class="form-control" id="victim-name" name="q" value="{{ filters.q }}" placeholder="Search by name">
+              </div>
+
+              <div class="col-md-6 col-lg">
+                <label class="form-label small fw-semibold" for="victim-perpetrator">Atrocity</label>
+                <select class="form-select" id="victim-perpetrator" name="perpetrator" onchange="this.form.requestSubmit()">
+                  {% include 'public_partials/atrocity_options.html' %}
                 </select>
               </div>
-            </div>
 
-            <div class="col-lg-3">
-              <div class="form-group">
-                <label for="victim-woreda"><span class="fa fa-search" style="color: blue;"></span> Filter By Woreda</label>
-                <select class="selectpicker form-control" data-live-search="true" name="woreda" id="victim-woreda" style="width: 75%" onchange="this.form.requestSubmit()">
-                  <option value="">Search By Woreda</option>
+              <div class="col-md-6 col-lg">
+                <label class="form-label small fw-semibold" for="victim-woreda">Woreda</label>
+                <select class="form-select selectpicker" data-width="100%" name="woreda" id="victim-woreda" onchange="this.form.requestSubmit()">
+                  <option value="">All woredas</option>
                   {% for woreda in woreda_list %}
                   <option value="{{ woreda.woreda_name }}" {% if filters.woreda == woreda.woreda_name %}selected{% endif %}>{{ woreda.woreda_name }}</option>
                   {% endfor %}
                 </select>
               </div>
-            </div>
 
-            <div class="col-lg-3">
-              <div class="form-group">
-                <label for="victim-gender"><span class="fa fa-search" style="color: blue;"></span> Filter By Gender</label>
-                <select class="form-control" name="gender" style="height: 34px" id="victim-gender" onchange="this.form.requestSubmit()">
-                  <option value="">Search By Gender</option>
+              <div class="col-md-6 col-lg">
+                <label class="form-label small fw-semibold" for="victim-gender">Gender</label>
+                <select class="form-select" name="gender" id="victim-gender" onchange="this.form.requestSubmit()">
+                  <option value="">All genders</option>
                   <option value="Male" {% if filters.gender == 'Male' %}selected{% endif %}>Male</option>
                   <option value="Female" {% if filters.gender == 'Female' %}selected{% endif %}>Female</option>
                   <option value="Unknown" {% if filters.gender == 'Unknown' %}selected{% endif %}>Unknown</option>
                 </select>
               </div>
-            </div>
 
-            <div class="col-lg-2">
-              <div class="form-group">
-                <br>
-                <button
-                  class="btn btn-danger"
-                  type="button"
-                  data-reset-filters="true"
-                  hx-get="{% url 'civilian_victims_by_name' %}"
-                  hx-select=".victim-results-fragment"
-                  hx-target="#victim-results"
-                  hx-swap="innerHTML"
-                  hx-push-url="true"
-                ><span class="fas fa-1x fa-sync-alt"></span> Reset Filters</button>
+              <div class="col-md-6 col-lg-auto d-grid">
+                <a
+                  class="btn btn-danger text-nowrap"
+                  href="{% url 'civilian_victims_by_name' %}"
+                  hx-boost="true"
+                  hx-select="#recent-posts"
+                  hx-target="#recent-posts"
+                  hx-swap="outerHTML settle:0ms"
+                  hx-sync="#recent-posts:replace"
+                ><span class="fas fa-sync-alt me-1" aria-hidden="true"></span> Reset Filters</a>
               </div>
             </div>
           </form>
-
-          <br>
 
           <div class="htmx-region">
             <div id="victim-results" class="htmx-region__content" hx-boost="false" hx-select=".victim-results-fragment">

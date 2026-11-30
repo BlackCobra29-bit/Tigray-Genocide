@@ -197,6 +197,7 @@
             }
 
             initializeHomePageVisuals(root);
+            initializePhotoDateRange(root);
 
             if (window.jQuery && $.fn.select2) {
                 $(root).find('.selectpicker').each(function () {
@@ -216,6 +217,55 @@
             if (window.AOS) {
                 AOS.refreshHard();
             }
+        }
+
+        function initializePhotoDateRange(root) {
+            var input = root.querySelector('#photo-date-range');
+            if (!input || !window.DateRangePicker || DateRangePicker.getInstance(input)) {
+                return;
+            }
+
+            var form = input.form;
+            var start = form.elements.date_from;
+            var end = form.elements.date_to;
+            var clearButton = form.querySelector('[data-clear-photo-dates]');
+
+            var options = {
+                autoUpdateInput: false,
+                locale: { format: 'YYYY-MM-DD' },
+                opens: 'left',
+                drops: 'auto',
+                showDropdowns: true,
+                applyButtonClasses: 'btn-success',
+                cancelButtonClasses: 'btn-outline-secondary'
+            };
+            if (start.value && end.value) {
+                options.startDate = start.value;
+                options.endDate = end.value;
+            }
+
+            var picker = new DateRangePicker(input, options);
+
+            function updateRangeInput() {
+                input.value = start.value && end.value ? start.value + ' - ' + end.value : '';
+                clearButton.hidden = !input.value;
+            }
+
+            updateRangeInput();
+            input.addEventListener('apply.daterangepicker', function (event) {
+                start.value = event.detail.startDate.format(options.locale.format);
+                end.value = event.detail.endDate.format(options.locale.format);
+                updateRangeInput();
+                form.requestSubmit();
+            });
+
+            clearButton.addEventListener('click', function () {
+                picker.hide();
+                start.value = '';
+                end.value = '';
+                updateRangeInput();
+                form.requestSubmit();
+            });
         }
 
         function initializeHomePageVisuals(root) {
@@ -421,6 +471,12 @@
 
         document.body.addEventListener('htmx:beforeRequest', function (event) {
             setLoadingRegionState(event.detail && event.detail.target, true);
+        });
+
+        document.body.addEventListener('htmx:beforeCleanupElement', function (event) {
+            if (event.target.id === 'photo-date-range') {
+                window.DateRangePicker?.getInstance(event.target)?.remove();
+            }
         });
 
         document.body.addEventListener('htmx:beforeSwap', function (event) {

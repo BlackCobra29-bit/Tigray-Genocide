@@ -1,3 +1,6 @@
+from datetime import date
+from html import unescape
+
 from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase
@@ -60,13 +63,36 @@ class CivilianVictimsByNameTests(TestCase):
     def test_filters_run_on_server_and_are_kept_in_pagination(self):
         response = self.client.get(
             reverse('civilian_victims_by_name'),
-            {'name': 'Victim'},
+            {'q': 'vIcTiM', 'gender': 'Male'},
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['filtered_count'], 25)
         self.assertEqual(len(response.context['page'].object_list), 10)
-        self.assertContains(response, 'name=Victim&amp;page=2')
+        self.assertContains(response, 'value="vIcTiM"')
+        self.assertContains(response, '?page=2&q=vIcTiM&gender=Male')
+
+    def test_both_name_searches_match_only_full_name(self):
+        Civilian_victims.objects.filter(full_name='Victim 01').update(
+            place_of_killing='Victim 00',
+            source='Victim 00',
+            remark='Victim 00',
+        )
+
+        for route in ('civilian_victims_by_name', 'civilian-victim-photo-page'):
+            with self.subTest(route=route):
+                response = self.client.get(
+                    reverse(route),
+                    {'q': 'vIcTiM 00', 'gender': 'Male'},
+                    HTTP_HX_REQUEST='true',
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context['filtered_count'], 1)
+                self.assertEqual(
+                    [victim.full_name for victim in response.context['page'].object_list],
+                    ['Victim 00'],
+                )
 
     def test_async_request_returns_only_the_results_fragment(self):
         response = self.client.get(
@@ -81,7 +107,7 @@ class CivilianVictimsByNameTests(TestCase):
             'public_partials/civilian_victim_results.html',
         )
         self.assertContains(response, 'Page 2 of 3')
-        self.assertContains(response, 'data-async-page')
+        self.assertContains(response, 'hx-target="#victim-results"')
         self.assertNotContains(response, '<main')
 
     def test_boosted_navigation_returns_the_complete_public_page(self):
@@ -106,6 +132,13 @@ class CivilianVictimsByPhotoTests(TestCase):
             longitude='0',
             zone='Test Zone',
         )
+        event_dates = {
+            0: date(2020, 12, 31),
+            1: date(2021, 1, 1),
+            2: date(2021, 1, 2),
+            3: date(2021, 1, 3),
+            4: date(2022, 1, 1),
+        }
         Civilian_victims.objects.bulk_create([
             Civilian_victims(
                 full_name=f'Photo Victim {index:02d}',
@@ -113,6 +146,7 @@ class CivilianVictimsByPhotoTests(TestCase):
                 woreda=woreda,
                 zone='Test Zone',
                 perpetrator='Killed by Eritrean forces',
+                date_of_event=event_dates.get(index, date(2021, 6, 15) if index < 40 else None),
                 approval=True,
             )
             for index in range(65)
@@ -125,9 +159,78 @@ class CivilianVictimsByPhotoTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context['page'].object_list), 30)
         self.assertEqual(response.context['filtered_count'], 65)
-        self.assertContains(response, 'Load 30 more')
-        self.assertContains(response, 'htmx.min.js')
+        self.assertContains(response, 'Load More')
+        self.assertContains(response, 'htmx.org@1.9.12')
         self.assertLessEqual(len(queries), 4)
+
+    def test_event_date_range_combines_with_name_and_woreda(self):
+        response = self.client.get(
+            reverse('civilian-victim-photo-page'),
+            {
+                'date_from': '2021-01-01',
+                'date_to': '2021-01-02',
+                'q': 'PHOTO VICTIM 01',
+                'woreda': 'Photo Test Woreda',
+            },
+        )
+
+        self.assertEqual(response.context['filtered_count'], 1)
+        self.assertContains(response, 'id="photo-date-range"')
+        self.assertContains(response, 'name="date_from" value="2021-01-01"')
+        self.assertContains(response, 'name="date_to" value="2021-01-02"')
+        self.assertContains(response, 'Photo Victim 01')
+
+    def test_amhara_militia_filter_matches_stored_labels_and_legacy_links(self):
+        label = 'Killed by Amhara militia and Fano'
+        stored_label = 'Killed by Amhara militia\xa0and\xa0Fano'
+        Civilian_victims.objects.filter(full_name='Photo Victim 00').update(perpetrator=stored_label)
+        Civilian_victims.objects.filter(full_name='Photo Victim 01').update(perpetrator=label)
+
+        for route in ('civilian-victim-photo-page', 'civilian_victims_by_name'):
+            for value in (label, stored_label, stored_label.encode('utf-8').decode('cp1252')):
+                with self.subTest(route=route, value=value):
+                    response = self.client.get(reverse(route), {'perpetrator': value})
+
+                    self.assertEqual(response.context['filtered_count'], 2)
+                    self.assertContains(
+                        response,
+                        f'<option value="{label}" selected>{label}</option>',
+                        html=True,
+                    )
+
+    def test_event_date_range_includes_both_endpoints(self):
+        response = self.client.get(
+            reverse('civilian-victim-photo-page'),
+            {'date_from': '2021-01-01', 'date_to': '2021-01-02'},
+            HTTP_HX_REQUEST='true',
+        )
+
+        self.assertEqual(response.context['filtered_count'], 2)
+        self.assertContains(response, 'Photo Victim 01')
+        self.assertContains(response, 'Photo Victim 02')
+
+    def test_event_date_filters_are_kept_in_load_more(self):
+        url = reverse('civilian-victim-photo-page')
+        filters = {'date_from': '2021-01-01', 'date_to': '2021-12-31'}
+        response = self.client.get(url, filters, HTTP_HX_REQUEST='true')
+
+        self.assertEqual(response.context['filtered_count'], 38)
+        self.assertContains(response, 'date_from=2021-01-01&amp;date_to=2021-12-31')
+
+        batch = self.client.get(url, {**filters, 'page': 2, 'append': 1}, HTTP_HX_REQUEST='true')
+        self.assertTemplateUsed(batch, 'public_partials/victim_photo_batch.html')
+        self.assertEqual(batch.context['filtered_count'], 38)
+        self.assertEqual(len(batch.context['page'].object_list), 8)
+
+    def test_invalid_event_date_range_displays_error(self):
+        response = self.client.get(
+            reverse('civilian-victim-photo-page'),
+            {'date_from': '2022-01-01', 'date_to': '2021-01-01'},
+            HTTP_HX_REQUEST='true',
+        )
+
+        self.assertContains(response, 'End date must be on or after the start date.')
+        self.assertEqual(response.context['filtered_count'], 0)
 
     def test_htmx_load_more_returns_only_the_next_batch(self):
         response = self.client.get(
@@ -161,6 +264,18 @@ class CivilianVictimsByPhotoTests(TestCase):
         self.assertContains(response, 'id="victim-photo-section"')
         self.assertNotContains(response, '<main')
         self.assertNotContains(response, 'class="breadcrumbs"')
+
+    def test_photo_name_search_ignores_case(self):
+        for query in ('photo victim 01', 'Photo Victim 01', 'PHOTO VICTIM 01'):
+            with self.subTest(query=query):
+                response = self.client.get(
+                    reverse('civilian-victim-photo-page'),
+                    {'q': query},
+                    HTTP_HX_REQUEST='true',
+                )
+
+                self.assertEqual(response.context['filtered_count'], 1)
+                self.assertContains(response, 'Photo Victim 01')
 
     def test_boosted_navigation_does_not_return_a_gallery_batch(self):
         response = self.client.get(
@@ -257,6 +372,8 @@ class CivilianVictimsByLocationTests(TestCase):
 
         self.assertEqual(content.count('/static/admlte/js/jquery.min.js'), 1)
         self.assertEqual(content.count('L.tileLayer('), 1)
+        self.assertIn('"referrerPolicy": "strict-origin-when-cross-origin"', unescape(content))
+        self.assertIn('https://www.openstreetmap.org/copyright', content)
         self.assertContains(response, 'data-victim-location-filter')
         self.assertNotContains(response, 'class="container" data-aos="fade-up"')
 
@@ -344,6 +461,18 @@ class UnidentifiedCivilianVictimsTests(TestCase):
         self.assertContains(response, 'Page 2 of 3')
         self.assertNotContains(response, '<main')
         self.assertLessEqual(len(queries), 2)
+
+    def test_location_search_ignores_case(self):
+        for query in ('test location 01', 'Test Location 01', 'TEST LOCATION 01'):
+            with self.subTest(query=query):
+                response = self.client.get(
+                    reverse('unverified-civilian-victim'),
+                    {'q': query},
+                    HTTP_HX_REQUEST='true',
+                )
+
+                self.assertEqual(response.context['filtered_count'], 1)
+                self.assertContains(response, 'Test Location 01')
 
     def test_boosted_navigation_returns_the_unidentified_page_shell(self):
         response = self.client.get(

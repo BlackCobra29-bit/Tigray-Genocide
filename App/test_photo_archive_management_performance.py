@@ -176,22 +176,18 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
         self.assertLessEqual(len(queries), 4)
 
     def test_data_endpoint_searches_and_caps_page_size(self):
-        response = self.client.get(
-            reverse("photo-archive-management-data"),
-            self.table_params(
-                length="1000",
-                **{"search[value]": "location 07"},
-            ),
-        )
+        for search in ("location 07", "LOCATION 07", "lOcAtIoN 07"):
+            with self.subTest(search=search):
+                response = self.client.get(
+                    reverse("photo-archive-management-data"),
+                    self.table_params(length="1000", **{"search[value]": search}),
+                )
 
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        self.assertEqual(payload["recordsFiltered"], 1)
-        self.assertEqual(len(payload["data"]), 1)
-        self.assertEqual(
-            payload["data"][0][2],
-            "Photo archive location 07",
-        )
+                self.assertEqual(response.status_code, 200)
+                payload = response.json()
+                self.assertEqual(payload["recordsFiltered"], 1)
+                self.assertEqual(len(payload["data"]), 1)
+                self.assertEqual(payload["data"][0][2], "Photo archive location 07")
 
     def test_delete_is_post_only_and_uses_inline_endpoint(self):
         photo_archive = Photo_archive.objects.get(

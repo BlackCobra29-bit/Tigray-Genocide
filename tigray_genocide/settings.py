@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/n/4.2/ref/settings/
 """
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -114,6 +115,14 @@ DATABASES = {
     }
 }
 
+DATABASE_DUMP_EXECUTABLE = 'mysqldump'
+if local_app_data := os.environ.get('LOCALAPPDATA'):
+    local_database_file = Path(local_app_data) / 'TigrayGenocide' / 'database.json'
+    if local_database_file.is_file():
+        local_database = json.loads(local_database_file.read_text(encoding='utf-8'))
+        DATABASES['default'].update(local_database['connection'])
+        DATABASE_DUMP_EXECUTABLE = local_database['dump_executable']
+
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -134,6 +143,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LOGIN_URL = '/Adminstrator-login-page/'
 LOGIN_REDIRECT_URL = '/Admin-dashboard/'
+CSRF_FAILURE_VIEW = 'App.views.admin_login_csrf_failure'
 
 EMAIL_BACKEND = 'App.email_backend.DatabasePasswordEmailBackend'
 EMAIL_HOST = 'mail.tigraygenocide.com'

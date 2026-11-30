@@ -1,6 +1,7 @@
 # import libraries to export SQL backup
 import subprocess
 import os
+from tempfile import TemporaryDirectory
 from django.conf import settings
 from django.http import Http404, HttpResponse
 from datetime import datetime
@@ -8,7 +9,9 @@ from django.db.models import Sum, Count
 # end of block
 from django.shortcuts import render, redirect
 from django.core.cache import cache
-from django.views.decorators.cache import cache_page
+from django.middleware.csrf import REASON_NO_CSRF_COOKIE
+from django.views.csrf import csrf_failure
+from django.views.decorators.cache import cache_page, never_cache
 from django.views.decorators.http import require_GET, require_POST
 from .models import Civilian_victims
 from .models import Analysis_articles
@@ -36,6 +39,7 @@ from .forms import Approve_Analysis_Form
 from .forms import Administrator_form
 from .forms import Unverified_civilian_form
 from .forms import LoginCaptchaForm
+from .forms import VictimPhotoDateFilters
 from django.core.paginator import Paginator
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
@@ -72,9 +76,10 @@ from .civilian_management import (
     build_unverified_management_payload,
 )
 from .dashboard_summary import get_admin_dashboard_summary
-from .homepage import get_homepage_summary
+from .homepage import PERPETRATOR_GROUPS, get_homepage_summary
 from .image_optimization import get_optimized_image_url
 from .photo_archive_management import build_photo_archive_management_payload
+from .text_search import case_insensitive_contains
 from .video_archive_management import build_video_archive_management_payload
 from .victim_map_cache import (
     VICTIM_MAP_HTML_CACHE_TIMEOUT,
@@ -109,6 +114,15 @@ PUBLIC_TABLE_PAGE_SIZE = 10
 PUBLIC_GRID_BATCH_SIZE = 30
 PUBLIC_ARCHIVE_PAGE_SIZE = 30
 PUBLIC_ARTICLE_PAGE_SIZE = 12
+PUBLIC_ATROCITY_OPTIONS = tuple(
+    label.replace('\xa0', ' ') for _, label in Civilian_victims.Perpetrator_Choices
+)
+PUBLIC_ATROCITY_VALUES = dict(PERPETRATOR_GROUPS)
+PUBLIC_ATROCITY_LABELS = {
+    value: label
+    for label, values in PERPETRATOR_GROUPS
+    for value in values
+}
 
 
 def is_htmx_request(request):
@@ -175,22 +189,25 @@ def get_verified_victim_queryset():
     )
 
 
+def get_public_atrocity(request):
+    value = request.GET.get('perpetrator', '').strip()
+    # Older photo gallery links contain doubly misencoded non-breaking spaces.
+    return PUBLIC_ATROCITY_LABELS.get(value.replace('\xc3\u201a\xc2\xa0', '\xa0'), value)
+
+
 def filter_verified_victims(queryset, request):
     query = request.GET.get('q', '').strip()
-    perpetrator = request.GET.get('perpetrator', '').strip()
+    perpetrator = get_public_atrocity(request)
     woreda = request.GET.get('woreda', '').strip()
     gender = request.GET.get('gender', '').strip()
     sort = request.GET.get('sort', 'newest').strip()
 
     if query:
-        queryset = queryset.filter(
-            Q(full_name__icontains=query)
-            | Q(place_of_killing__icontains=query)
-            | Q(source__icontains=query)
-            | Q(remark__icontains=query)
-        )
+        queryset = queryset.filter(case_insensitive_contains(query, 'full_name'))
     if perpetrator:
-        queryset = queryset.filter(perpetrator=perpetrator)
+        queryset = queryset.filter(
+            perpetrator__in=PUBLIC_ATROCITY_VALUES.get(perpetrator, (perpetrator,))
+        )
     if woreda:
         queryset = queryset.filter(woreda_id=woreda)
     if gender:
@@ -221,17 +238,15 @@ def get_unverified_victim_queryset():
 
 def filter_unverified_victims(queryset, request):
     query = request.GET.get('q', '').strip()
-    perpetrator = request.GET.get('perpetrator', '').strip()
+    perpetrator = get_public_atrocity(request)
     woreda = request.GET.get('woreda', '').strip()
 
     if query:
-        queryset = queryset.filter(
-            Q(location__icontains=query)
-            | Q(source__icontains=query)
-            | Q(remark__icontains=query)
-        )
+        queryset = queryset.filter(case_insensitive_contains(query, 'location', 'source', 'remark'))
     if perpetrator:
-        queryset = queryset.filter(perpetrator=perpetrator)
+        queryset = queryset.filter(
+            perpetrator__in=PUBLIC_ATROCITY_VALUES.get(perpetrator, (perpetrator,))
+        )
     if woreda:
         queryset = queryset.filter(woreda_id=woreda)
     return queryset
@@ -264,7 +279,7 @@ def get_photo_archive_queryset():
 def build_victim_map(selected_woreda=None):
     woreda_list = get_public_woredas()
     map_cache_key = (
-        f'public_victim_map_html:v1:{get_victim_map_cache_version()}:'
+        f'public_victim_map_html:v2:{get_victim_map_cache_version()}:'
         f'{slugify(selected_woreda) if selected_woreda else "all"}'
     )
     cached_map = cache.get(map_cache_key)
@@ -293,8 +308,9 @@ def build_victim_map(selected_woreda=None):
     )
     folium.TileLayer(
         'openstreetmap',
-        attr='OpenStreetMap',
         name='OpenStreetMap',
+        # Send the referring origin for tiles inside the embedded map.
+        referrer_policy='strict-origin-when-cross-origin',
     ).add_to(folium_map)
     folium.LayerControl().add_to(folium_map)
 
@@ -572,9 +588,10 @@ def civilian_victims_by_name(request):
         'total_count': filtered_count,
         'filtered_count': filtered_count,
         'woreda_list': get_public_woredas(),
+        'atrocity_options': PUBLIC_ATROCITY_OPTIONS,
         'filters': {
             'q': request.GET.get('q', '').strip(),
-            'perpetrator': request.GET.get('perpetrator', '').strip(),
+            'perpetrator': get_public_atrocity(request),
             'woreda': request.GET.get('woreda', '').strip(),
             'gender': request.GET.get('gender', '').strip(),
             'sort': request.GET.get('sort', 'newest').strip(),
@@ -590,6 +607,15 @@ def civilian_victims_by_name(request):
 
 def Civilian_victim_photo_page(request):
     filtered_queryset = filter_verified_victims(get_victim_photo_queryset(), request)
+    date_filters = VictimPhotoDateFilters(request.GET)
+    dates_valid = date_filters.is_valid()
+    date_from = date_filters.cleaned_data.get('date_from') if dates_valid else None
+    date_to = date_filters.cleaned_data.get('date_to') if dates_valid else None
+    if not dates_valid:
+        filtered_queryset = filtered_queryset.none()
+    elif date_from and date_to:
+        filtered_queryset = filtered_queryset.filter(date_of_event__range=(date_from, date_to))
+
     page_obj = paginate_request_queryset(request, filtered_queryset, PUBLIC_GRID_BATCH_SIZE)
     filtered_count = page_obj.paginator.count
     context = {
@@ -598,14 +624,18 @@ def Civilian_victim_photo_page(request):
         'civilian_queryset': page_obj.object_list,
         'filtered_count': filtered_count,
         'woreda_list': get_public_woredas(),
+        'atrocity_options': PUBLIC_ATROCITY_OPTIONS,
+        'date_filters': date_filters,
         'filters': {
             'q': request.GET.get('q', '').strip(),
-            'perpetrator': request.GET.get('perpetrator', '').strip(),
+            'perpetrator': get_public_atrocity(request),
             'woreda': request.GET.get('woreda', '').strip(),
+            'date_from': date_from,
+            'date_to': date_to,
         },
         'next_querystring': build_querystring(request, page=page_obj.next_page_number()) if page_obj.has_next() else '',
     }
-    if is_partial_request(request) and (request.GET.get('append') == '1' or request.GET.get('page')):
+    if dates_valid and is_partial_request(request) and (request.GET.get('append') == '1' or request.GET.get('page')):
         return render(request, 'public_partials/victim_photo_batch.html', context)
     return render_public_response(
         request,
@@ -688,9 +718,10 @@ def unverified_civilian_victims_by_name(request):
         'filtered_count': filtered_queryset.count(),
         'total_civilians': filtered_queryset.aggregate(total_civilians=Sum('number_of_civilian'))['total_civilians'] or 0,
         'woreda_list': get_public_woredas(),
+        'atrocity_options': PUBLIC_ATROCITY_OPTIONS,
         'filters': {
             'q': request.GET.get('q', '').strip(),
-            'perpetrator': request.GET.get('perpetrator', '').strip(),
+            'perpetrator': get_public_atrocity(request),
             'woreda': request.GET.get('woreda', '').strip(),
         },
     }
@@ -918,13 +949,7 @@ def Send_us_information(request):
             'first_name') + ' ' + request.POST.get('middle_name') + ' ' + request.POST.get('last_name')
         civilian_model.gender = request.POST.get('gender')
         civilian_model.age = request.POST.get('age') or None
-        if request.FILES.get('photo'):
-            civilian_model.picture = request.FILES.get('photo')
-        else:
-            if request.POST.get('gender') == 'Male':
-                civilian_model.picture = "civilian_victims_pic/default.png"
-            else:
-                civilian_model.picture = "civilian_victims_pic/default_female.jpg"
+        civilian_model.picture = request.FILES.get('photo') or civilian_model.default_picture
         civilian_model.perpetrator = request.POST.get('perpetrator')
         woreda_obj = Tigray_woreda.objects.get(woreda_name = request.POST.get('woreda'))
         civilian_model.woreda = woreda_obj
@@ -1098,6 +1123,28 @@ Adminstrator Page View Methods
 """
 
 
+@never_cache
+def _render_admin_login(request, form, *, csrf_cookie_missing=False):
+    return render(
+        request,
+        'admin_templates/account_templates/login.html',
+        {'captcha_form': form, 'csrf_cookie_missing': csrf_cookie_missing},
+        status=403 if csrf_cookie_missing else 200,
+    )
+
+
+def admin_login_csrf_failure(request, reason=''):
+    if (
+        reason == REASON_NO_CSRF_COOKIE
+        and request.method == 'POST'
+        and request.resolver_match
+        and request.resolver_match.url_name == 'admin-login'
+    ):
+        return _render_admin_login(request, LoginCaptchaForm(), csrf_cookie_missing=True)
+
+    return csrf_failure(request, reason=reason)
+
+
 def Admin_login(request):
     if request.user.is_authenticated:
         return redirect('admin-dashboard')
@@ -1121,7 +1168,7 @@ def Admin_login(request):
     else:
         form = LoginCaptchaForm()
 
-    return render(request, 'admin_templates/account_templates/login.html', {'captcha_form': form})
+    return _render_admin_login(request, form)
 
 def Admin_logout(request):
 
@@ -1150,13 +1197,7 @@ def add_civilian_victim(request):
         civilian_model.full_name = request.POST.get('fullname')
         civilian_model.gender = request.POST.get('gender')
         civilian_model.age = request.POST.get('age') or None
-        if request.FILES.get('photo'):
-            civilian_model.picture = request.FILES.get('photo')
-        else:
-            if request.POST.get('gender') == 'Male':
-                civilian_model.picture = "civilian_victims_pic/default.png"
-            else:
-                civilian_model.picture = "civilian_victims_pic/default_female.jpg"
+        civilian_model.picture = request.FILES.get('photo') or civilian_model.default_picture
         civilian_model.perpetrator = request.POST.get('perpetrator')
         woreda_obj = Tigray_woreda.objects.only(
             'woreda_name',
@@ -2505,27 +2546,40 @@ def Webmail_password_setting(request):
 # export database SQL backup
 @login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
 def export_database(request):
-    # Database credentials
-    db_name = settings.DATABASES['default']['NAME']
-    db_user = settings.DATABASES['default']['USER']
-    db_password = settings.DATABASES['default']['PASSWORD']
-
-    # Get current date
+    database = settings.DATABASES['default']
     current_date = datetime.now().strftime('%m-%d-%Y')
-
-    # Specify the file path where you want to save the SQL dump
     filename = f'database-Backup-{current_date}.sql'
     filepath = os.path.join(settings.BASE_DIR, filename)
+    command = [
+        settings.DATABASE_DUMP_EXECUTABLE,
+        f'--user={database["USER"]}',
+        '--default-character-set=utf8mb4',
+        '--single-transaction',
+        '--quick',
+    ]
+    if database['HOST']:
+        command.append(f'--host={database["HOST"]}')
+    if database['PORT']:
+        command.append(f'--port={database["PORT"]}')
 
-    # Command to export MySQL database using mysqldump
-    command = f"mysqldump -u {db_user} -p{db_password} {db_name} > {filepath}"
+    environment = os.environ.copy()
+    environment.pop('MYSQL_PWD', None)
+    if database['PASSWORD']:
+        environment['MYSQL_PWD'] = database['PASSWORD']
 
     try:
-        # Execute the command
-        subprocess.run(command, shell=True, check=True)
-        with open(filepath, 'rb') as f:
-            response = HttpResponse(f.read(), content_type='application/sql')
-            response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        return response
-    except subprocess.CalledProcessError as e:
-        return HttpResponse(f"Error exporting database: {e}", status=500)
+        with TemporaryDirectory(dir=settings.BASE_DIR) as directory:
+            temporary_file = os.path.join(directory, filename)
+            subprocess.run(
+                [*command, f'--result-file={temporary_file}', database['NAME']],
+                env=environment,
+                check=True,
+            )
+            with open(temporary_file, 'rb') as dump_file:
+                response = HttpResponse(dump_file.read(), content_type='application/sql')
+            os.replace(temporary_file, filepath)
+    except (OSError, subprocess.CalledProcessError):
+        return HttpResponse('Error exporting database.', status=500)
+
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response

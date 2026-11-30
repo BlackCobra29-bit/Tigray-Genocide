@@ -1,4 +1,13 @@
 <div class="victim-photo-fragment" id="victim-photo-section">
+  {% if date_filters.errors %}
+  <div class="alert alert-danger" role="alert">
+    {% for errors in date_filters.errors.values %}
+      {% for error in errors %}
+      <div>{{ error }}</div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+  {% else %}
   <div class="portfolio-isotope" data-portfolio-filter="*" data-portfolio-layout="masonry" data-portfolio-sort="original-order" data-aos="fade-up" data-aos-delay="100">
     <div id="victim-photo-grid" class="row gy-4 portfolio-container">
       {% include 'public_partials/victim_photo_cards.html' %}
@@ -27,4 +36,5 @@
       </div>
     </div>
   </div>
+  {% endif %}
 </div>

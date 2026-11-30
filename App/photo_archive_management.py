@@ -1,9 +1,9 @@
-from django.db.models import Q
 from django.urls import reverse
 from django.utils.formats import date_format
 from django.utils.html import conditional_escape, format_html, urlize
 
 from .models import Photo_archive
+from .text_search import case_insensitive_contains
 
 
 MAX_PHOTO_ARCHIVE_TABLE_PAGE_SIZE = 100
@@ -47,11 +47,14 @@ def _search_photo_archive_queryset(queryset, search):
         return queryset
 
     return queryset.filter(
-        Q(location__icontains=search)
-        | Q(description__icontains=search)
-        | Q(author__first_name__icontains=search)
-        | Q(author__last_name__icontains=search)
-        | Q(author__username__icontains=search)
+        case_insensitive_contains(
+            search,
+            "location",
+            "description",
+            "author__first_name",
+            "author__last_name",
+            "author__username",
+        )
     )
 
 

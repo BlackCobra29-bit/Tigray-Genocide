@@ -291,15 +291,13 @@
         {% optimized_image_url item.photo 800 600 as archive_photo_url %}
         <div class="col-xl-4 col-md-6 portfolio-item filter-app">
           <div class="portfolio-wrap">
+            <a href="{{ item.photo.url }}" hx-boost="false" data-gallery="portfolio-gallery-app" class="glightbox" data-title="{{ item.description }}">
               {% if item.graphic == True %}
-                <a href="{{ item.photo.url }}" data-gallery="portfolio-gallery-app" class="glightbox" data-title="{{ item.description }}">
-                    <img src="{% static 'img/graphic_img.png' %}" style="height: 200px; width: 100%;" class="img-fluid" alt="" loading="lazy" decoding="async">
-                </a>
+                <img src="{% static 'img/graphic_img.png' %}" style="height: 200px; width: 100%;" class="img-fluid" alt="" loading="lazy" decoding="async">
               {% else %}
-              <a href="{{ item.photo.url }}" data-gallery="portfolio-gallery-app" class="glightbox" data-title="{{ item.description }}">
                 <img src="{{ archive_photo_url }}" style="height: 239px; width: 100%;" class="img-fluid" alt="" loading="lazy" decoding="async">
-              </a>
-              {% endif %}  
+              {% endif %}
+            </a>
             <div class="portfolio-info">
               <h4>
                 <span class="bi bi-geo-alt" id="calendar">

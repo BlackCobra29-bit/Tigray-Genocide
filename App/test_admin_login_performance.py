@@ -1,8 +1,9 @@
+import re
 from unittest.mock import patch
 
 from captcha.models import CaptchaStore
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
 
 
 class AdminLoginPerformanceTests(TestCase):
@@ -77,6 +78,48 @@ class AdminLoginPerformanceTests(TestCase):
             self.client.session.get("_auth_user_id"),
             str(user.pk),
         )
+
+    def test_login_recovers_when_the_browser_loses_its_csrf_cookie(self):
+        user = get_user_model().objects.create_user(
+            username="administrator",
+            password="secure-password",
+        )
+        browser = Client(enforce_csrf_checks=True)
+        login_url = f"{self.login_url}?authentication_required=/Admin-dashboard/"
+        form = browser.get(login_url)
+        self.assertEqual(form.status_code, 200)
+        self.assertIn("no-store", form["Cache-Control"])
+        self.assertIn("csrftoken", form.cookies)
+        token = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', form.content)[1].decode()
+        browser.cookies.clear()
+
+        response = browser.post(login_url, {"csrfmiddlewaretoken": token})
+
+        self.assertContains(
+            response,
+            "Your browser did not send the login security cookie",
+            status_code=403,
+        )
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertIn("csrftoken", response.cookies)
+        self.assertNotIn("_auth_user_id", browser.session)
+        token = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', response.content)[1].decode()
+        captcha_key = re.search(rb'name="captcha_0" value="([^"]+)"', response.content)[1].decode()
+        captcha = CaptchaStore.objects.get(hashkey=captcha_key)
+
+        retry = browser.post(
+            login_url,
+            {
+                "csrfmiddlewaretoken": token,
+                "captcha_0": captcha_key,
+                "captcha_1": captcha.response,
+                "login_username": user.username,
+                "login_password": "secure-password",
+            },
+        )
+
+        self.assertRedirects(retry, "/Admin-dashboard/", fetch_redirect_response=False)
+        self.assertEqual(browser.session.get("_auth_user_id"), str(user.pk))
 
     def test_authenticated_request_does_not_create_an_unused_captcha(self):
         user = get_user_model().objects.create_user(

@@ -22,31 +22,22 @@
 
      <!-- ======= Civilian Victims Photo Section ======= -->
   <section id="portfolio" class="portfolio sections-bg">
-      <div class="row" style="padding-left: 40px; padding-right: 40px;">
-          <div class="col-lg-4"></div>
-          <div class="col-lg-4">
-              <form method="POST" id="myForm">
-                        {% csrf_token %}
-                        <div class="form-group">
-                          <span id="woreda">Woreda</span>
-                          <select class="selectpicker form-control" data-live-search="true" data-victim-location-filter name="woreda" id="selectWoreda" required>
-                            <option selected="" disabled="">Select Woreda</option>
-                            {% for woreda in woreda_list%}
-                            <option value="{{ woreda.woreda_name }}">{{ woreda.woreda_name }}</option>
-                            {% endfor %}
-                          </select>
-                        </div>
-                      </form>
-          </div>
-      </div>
-      
     <div class="container">
-                      
-                      <br>
-      
+      <form class="victim-filters row justify-content-center mb-4" method="POST" id="myForm">
+        {% csrf_token %}
+        <div class="col-md-8 col-lg-4">
+          <label class="form-label small fw-semibold" for="selectWoreda">Woreda</label>
+          <select class="form-select selectpicker" data-width="100%" data-victim-location-filter name="woreda" id="selectWoreda" required>
+            <option value="" selected disabled>Select a woreda</option>
+            {% for woreda in woreda_list %}
+            <option value="{{ woreda.woreda_name }}">{{ woreda.woreda_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </form>
+
       {{ geolocation|safe }}
-      
-      </div>
+    </div>
   </section>
   <!-- End civilian victim Section -->  
   

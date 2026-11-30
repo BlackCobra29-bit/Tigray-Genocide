@@ -19,6 +19,9 @@ class Tigray_woreda(models.Model):
         return f'{self.woreda_name}'
 
 class Civilian_victims(models.Model):
+    DEFAULT_PICTURE = 'civilian_victims_pic/default.png'
+    DEFAULT_FEMALE_PICTURE = 'civilian_victims_pic/default_female.jpg'
+
     id = Char32UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     # sender options
     sender_fullname = models.CharField(max_length=255, null=True, blank=True)
@@ -51,7 +54,11 @@ class Civilian_victims(models.Model):
     perpetrator = models.CharField(max_length=255, choices=Perpetrator_Choices)
     date_of_event = models.DateField(null=True, blank=True)
     remark = models.TextField(null=True, blank=True)
-    picture = models.ImageField(default = 'civilian_victims_pic/default.png', upload_to = 'civilian_victims_pic', blank = True)
+    picture = models.ImageField(
+        default=DEFAULT_PICTURE,
+        upload_to='civilian_victims_pic',
+        blank=True,
+    )
     approval = models.BooleanField(default=False)
     date_created = models.DateTimeField(default=timezone.now)
 
@@ -70,6 +77,20 @@ class Civilian_victims(models.Model):
                 name="civilian_name_woreda_idx",
             ),
         ]
+
+    @property
+    def default_picture(self):
+        if self.gender == 'Male':
+            return self.DEFAULT_PICTURE
+        return self.DEFAULT_FEMALE_PICTURE
+
+    def clean(self):
+        super().clean()
+        if not self.picture or self.picture.name in (
+            self.DEFAULT_PICTURE,
+            self.DEFAULT_FEMALE_PICTURE,
+        ):
+            self.picture = self.default_picture
 
     def __str__(self):
         return f'{self.full_name}'

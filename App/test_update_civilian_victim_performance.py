@@ -175,6 +175,44 @@ class UpdateCivilianVictimPerformanceTests(TestCase):
         self.victim.refresh_from_db()
         self.assertTrue(self.victim.approval)
 
+    def test_clearing_picture_saves_default_for_submitted_gender(self):
+        for gender, filename in (
+            ('Male', 'default.png'),
+            ('Female', 'default_female.jpg'),
+            ('Unknown', 'default_female.jpg'),
+        ):
+            with self.subTest(gender=gender):
+                Civilian_victims.objects.filter(pk=self.victim.pk).update(
+                    gender='Male',
+                    picture='civilian_victims_pic/custom.webp',
+                )
+                response = self.client.post(
+                    self.url,
+                    self.build_payload(gender=gender, **{'picture-clear': 'on'}),
+                )
+
+                self.assertRedirects(
+                    response,
+                    reverse('civilian-data-management'),
+                    fetch_redirect_response=False,
+                )
+                self.victim.refresh_from_db()
+                self.assertEqual(self.victim.picture.name, f'civilian_victims_pic/{filename}')
+                self.assertEqual(self.victim.gender, gender)
+
+                table = self.client.get(reverse('civilian-data-management-data')).json()
+                self.assertIn(f'href="{self.victim.picture.url}"', table['data'][0][11])
+
+    def test_updating_gender_keeps_custom_picture(self):
+        custom_picture = 'civilian_victims_pic/custom.webp'
+        Civilian_victims.objects.filter(pk=self.victim.pk).update(picture=custom_picture)
+
+        response = self.client.post(self.url, self.build_payload(gender='Female'))
+
+        self.assertEqual(response.status_code, 302)
+        self.victim.refresh_from_db()
+        self.assertEqual(self.victim.picture.name, custom_picture)
+
     def test_civilian_update_invalidates_without_rebuilding_homepage(self):
         cache.set(HOMEPAGE_SUMMARY_CACHE_KEY, {'cached': True}, 300)
 

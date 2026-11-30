@@ -1,0 +1,4 @@
+<option value="">All atrocities</option>
+{% for atrocity in atrocity_options %}
+<option value="{{ atrocity }}"{% if filters.perpetrator == atrocity %} selected{% endif %}>{{ atrocity }}</option>
+{% endfor %}

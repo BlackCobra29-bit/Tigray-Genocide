@@ -6,6 +6,7 @@ from django.utils.safestring import mark_safe
 
 from .models import Civilian_victims, Unverified_civilian
 from .templatetags.custom import extract_and_join_urls
+from .text_search import case_insensitive_contains
 
 
 MAX_TABLE_PAGE_SIZE = 100
@@ -94,16 +95,17 @@ def _search_queryset(queryset, search, include_status):
     if not search:
         return queryset
 
-    filters = (
-        Q(full_name__icontains=search)
-        | Q(gender__icontains=search)
-        | Q(place_of_killing__icontains=search)
-        | Q(woreda__woreda_name__icontains=search)
-        | Q(zone__icontains=search)
-        | Q(source__icontains=search)
-        | Q(source_link__icontains=search)
-        | Q(perpetrator__icontains=search)
-        | Q(remark__icontains=search)
+    filters = case_insensitive_contains(
+        search,
+        "full_name",
+        "gender",
+        "place_of_killing",
+        "woreda__woreda_name",
+        "zone",
+        "source",
+        "source_link",
+        "perpetrator",
+        "remark",
     )
     if search.isdigit():
         filters |= Q(age=int(search))
@@ -343,13 +345,14 @@ def _search_unverified_queryset(queryset, search):
     if not search:
         return queryset
 
-    filters = (
-        Q(location__icontains=search)
-        | Q(perpetrator__icontains=search)
-        | Q(woreda__woreda_name__icontains=search)
-        | Q(source__icontains=search)
-        | Q(source_link__icontains=search)
-        | Q(remark__icontains=search)
+    filters = case_insensitive_contains(
+        search,
+        "location",
+        "perpetrator",
+        "woreda__woreda_name",
+        "source",
+        "source_link",
+        "remark",
     )
     if search.isdigit():
         filters |= Q(number_of_civilian=int(search))

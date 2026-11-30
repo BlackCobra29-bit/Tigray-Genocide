@@ -313,26 +313,29 @@ class CivilianDataManagementPerformanceTests(TestCase):
 
     def test_endpoint_preserves_search_and_sorting(self):
         self.client.force_login(self.superuser)
-        response = self.client.get(
-            reverse("civilian-data-management-data"),
-            {
-                "draw": 1,
-                "start": 0,
-                "length": 10,
-                "search[value]": "Managed Victim 17",
-                "order[0][column]": 1,
-                "order[0][dir]": "desc",
-            },
-        )
+        for search in ("managed victim 17", "MANAGED VICTIM 17", "mAnAgEd ViCtIm 17"):
+            with self.subTest(search=search):
+                response = self.client.get(
+                    reverse("civilian-data-management-data"),
+                    {
+                        "draw": 1,
+                        "start": 0,
+                        "length": 10,
+                        "search[value]": search,
+                        "order[0][column]": 1,
+                        "order[0][dir]": "desc",
+                    },
+                )
 
-        payload = response.json()
-        self.assertEqual(payload["recordsFiltered"], 1)
-        self.assertEqual(len(payload["data"]), 1)
-        self.assertEqual(payload["data"][0][1], "Managed Victim 17")
-        self.assertIn(
-            '<a href="https://example.com/source/17"',
-            payload["data"][0][7],
-        )
+                self.assertEqual(response.status_code, 200)
+                payload = response.json()
+                self.assertEqual(payload["recordsFiltered"], 1)
+                self.assertEqual(len(payload["data"]), 1)
+                self.assertEqual(payload["data"][0][1], "Managed Victim 17")
+                self.assertIn(
+                    '<a href="https://example.com/source/17"',
+                    payload["data"][0][7],
+                )
 
     def test_administrator_endpoint_is_limited_to_authored_records(self):
         self.client.force_login(self.administrator)

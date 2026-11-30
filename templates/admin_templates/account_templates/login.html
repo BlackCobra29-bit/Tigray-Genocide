@@ -28,6 +28,10 @@
                         {% endfor %}
                     </div>
 
+                    {% if csrf_cookie_missing %}
+                    <p role="alert">Your browser did not send the login security cookie. Allow cookies for this site and try the fresh form below.</p>
+                    {% endif %}
+
                     <form action="" method="POST">
                         {% csrf_token %}
                         <div>

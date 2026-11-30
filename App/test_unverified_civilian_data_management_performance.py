@@ -172,32 +172,28 @@ class UnverifiedCivilianDataManagementPerformanceTests(TestCase):
 
     def test_endpoint_preserves_search_ordering_and_cell_formatting(self):
         self.client.force_login(self.superuser)
-        response = self.client.get(
-            reverse("unverified-civilian-data-management-data"),
-            {
-                "draw": 1,
-                "start": 0,
-                "length": 10,
-                "search[value]": "Location 17",
-                "order[0][column]": 1,
-                "order[0][dir]": "asc",
-            },
-        )
+        for search in ("location 17", "LOCATION 17", "lOcAtIoN 17"):
+            with self.subTest(search=search):
+                response = self.client.get(
+                    reverse("unverified-civilian-data-management-data"),
+                    {
+                        "draw": 1,
+                        "start": 0,
+                        "length": 10,
+                        "search[value]": search,
+                        "order[0][column]": 1,
+                        "order[0][dir]": "asc",
+                    },
+                )
 
-        payload = response.json()
-        row = payload["data"][0]
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(payload["recordsFiltered"], 1)
-        self.assertEqual(row[1], "Unverified Managed Location 17")
-        self.assertIn(
-            '<a href="https://example.com/source/17"',
-            row[5],
-        )
-        self.assertEqual(row[6], "https://example.com/source/17")
-        self.assertIn(
-            '<a href="https://example.com/remark/17"',
-            row[7],
-        )
+                self.assertEqual(response.status_code, 200)
+                payload = response.json()
+                self.assertEqual(payload["recordsFiltered"], 1)
+                row = payload["data"][0]
+                self.assertEqual(row[1], "Unverified Managed Location 17")
+                self.assertIn('<a href="https://example.com/source/17"', row[5])
+                self.assertEqual(row[6], "https://example.com/source/17")
+                self.assertIn('<a href="https://example.com/remark/17"', row[7])
 
     def test_export_data_contains_all_currently_filtered_rows(self):
         self.client.force_login(self.superuser)
