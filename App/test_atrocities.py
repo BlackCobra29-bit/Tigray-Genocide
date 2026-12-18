@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .atrocities import build_atrocity_chart
-from .models import Administrator, Civilian_victims, Tigray_woreda, Unverified_civilian
+from .models import Administrator, Atrocity, Civilian_victims, Tigray_woreda, Unverified_civilian
 
 
 class AfarMilitiaTests(TestCase):
@@ -15,9 +15,9 @@ class AfarMilitiaTests(TestCase):
         )
         Administrator.objects.create(user=cls.admin, civilian_role=True)
         woreda = Tigray_woreda.objects.create(
-            woreda_name="Test Woreda", latitude="13", longitude="39", zone="Central Tigray",
+            woreda_name="Shire Endaselassie", latitude="14", longitude="38", zone="North Western Tigray",
         )
-        common = dict(woreda=woreda, zone=woreda.zone, perpetrator="Afar militia")
+        common = dict(woreda=woreda, zone=woreda.zone, perpetrator=Atrocity.AFAR_MILITIA)
         cls.victim = Civilian_victims.objects.create(
             full_name="Verified Victim", gender="Male", approval=True, **common,
         )
@@ -37,7 +37,7 @@ class AfarMilitiaTests(TestCase):
         self.addCleanup(cache.clear)
 
     def test_submission_and_admin_forms_offer_the_choice(self):
-        option = '<option value="Afar militia">Afar militia</option>'
+        option = '<option value="Killed by Afar militia">Killed by Afar militia</option>'
         self.assertContains(self.client.get(reverse("send-information")), option, count=1)
         self.client.force_login(self.admin)
         for route in ("admin-add-civilian", "add-unverified-civilian"):
@@ -50,9 +50,9 @@ class AfarMilitiaTests(TestCase):
         ):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route, args=[record.pk]))
-                self.assertContains(response, '<option value="Afar militia" selected>')
+                self.assertContains(response, '<option value="Killed by Afar militia" selected>')
                 field = response.context["form"].fields["perpetrator"]
-                self.assertEqual(field.clean("Afar militia"), "Afar militia")
+                self.assertEqual(field.clean(Atrocity.AFAR_MILITIA), "Killed by Afar militia")
 
     def test_public_filters_and_victim_details(self):
         for route, record in (
@@ -61,15 +61,20 @@ class AfarMilitiaTests(TestCase):
             ("unverified-civilian-victim", self.unverified),
         ):
             with self.subTest(route=route):
-                response = self.client.get(reverse(route), {"perpetrator": "Afar militia"})
-                self.assertContains(response, '<option value="Afar militia" selected>')
+                response = self.client.get(reverse(route), {
+                    "perpetrator": Atrocity.AFAR_MILITIA, "woreda": "Shire Indaselassie",
+                })
+                self.assertContains(response, '<option value="Killed by Afar militia" selected>')
+                self.assertContains(response, 'value="Shire Endaselassie" selected')
                 self.assertEqual(list(response.context["page"]), [record])
         for route, key in (
             ("view-victim-info", self.victim.pk),
-            ("civilian-victim-map-info-page", "test-woreda"),
+            ("civilian-victim-map-info-page", "shire-indasilassie"),
         ):
             with self.subTest(route=route):
-                self.assertContains(self.client.get(reverse(route, args=[key])), "Afar militia")
+                response = self.client.get(reverse(route, args=[key]))
+                self.assertContains(response, "Killed by Afar militia")
+                self.assertContains(response, "Shire Endaselassie")
 
     def test_charts_count_people_and_exclude_pending_submissions(self):
         self.assertContains(self.client.get(reverse("app-index")), "Afar militia (80.0%)")
@@ -80,7 +85,7 @@ class AfarMilitiaTests(TestCase):
         Unverified_civilian.objects.update(
             perpetrator="Died from lack of food", number_of_civilian=4467,
         )
-        label = "Afar militia (0.02%)"
+        label = "Killed by Afar militia (0.02%)"
         self.assertContains(self.client.get(reverse("app-index")), label)
         self.client.force_login(self.admin)
         self.assertContains(self.client.get(reverse("admin-dashboard")), label)
@@ -100,4 +105,5 @@ class AfarMilitiaTests(TestCase):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route), {"search[value]": "Afar militia"})
                 rows = response.json()["data"]
-                self.assertEqual([row[column] for row in rows], ["Afar militia"])
+                self.assertEqual([row[column] for row in rows], ["Killed by Afar militia"])
+                self.assertIn("Shire Endaselassie", rows[0])

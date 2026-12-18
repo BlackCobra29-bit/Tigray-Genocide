@@ -1,9 +1,9 @@
-from django.db.models import Q
 from django.urls import reverse
 from django.utils.formats import date_format
 from django.utils.html import conditional_escape, format_html
 
 from .models import Webinar
+from .text_search import case_insensitive_contains
 
 
 MAX_WEBINAR_TABLE_PAGE_SIZE = 100
@@ -45,11 +45,14 @@ def _search_webinar_queryset(queryset, search):
         return queryset
 
     return queryset.filter(
-        Q(webinar_title__icontains=search)
-        | Q(webinar_video_url__icontains=search)
-        | Q(author__first_name__icontains=search)
-        | Q(author__last_name__icontains=search)
-        | Q(author__username__icontains=search)
+        case_insensitive_contains(
+            search,
+            "webinar_title",
+            "webinar_video_url",
+            "author__first_name",
+            "author__last_name",
+            "author__username",
+        )
     )
 
 

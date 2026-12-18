@@ -107,6 +107,7 @@ WSGI_APPLICATION = 'tigray_genocide.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
+        'TEST': {'CHARSET': 'utf8mb4'},
         'NAME': 'tigray_genocide',
         'USER': 'root',
         'PASSWORD': '',

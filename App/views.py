@@ -141,6 +141,27 @@ def render_public_response(request, template_name, context, partial_template=Non
     return render(request, template_name, context)
 
 
+# Keep saved filters, map links and open submission forms working after renames.
+WOREDA_ALIASES = {
+    'zala anbesa': 'Zalambessa',
+    'tanqua melashe': 'Tanqua Milash',
+    'gulo mekeda': 'Gulomakeda',
+    'kuiha': 'Quiha',
+    'laelay adyabo': 'Laelay Adiyabo',
+    'shire indaselassie': 'Shire Endaselassie',
+    'shire indasilassie': 'Shire Endaselassie',
+}
+
+
+def canonical_woreda_name(value):
+    name = value.strip()
+    return WOREDA_ALIASES.get(name.casefold(), name)
+
+
+def get_public_woreda(request):
+    return canonical_woreda_name(request.GET.get('woreda', ''))
+
+
 def get_public_woredas():
     return cache.get_or_set(
         'public_woreda_list',
@@ -162,6 +183,8 @@ def paginate_request_queryset(request, queryset, per_page):
 
 def build_querystring(request, **updates):
     params = request.GET.copy()
+    if 'woreda' in params:
+        params['woreda'] = get_public_woreda(request)
     for key, value in updates.items():
         if value in (None, ''):
             params.pop(key, None)
@@ -197,7 +220,7 @@ def get_public_atrocity(request):
 def filter_verified_victims(queryset, request):
     query = request.GET.get('q', '').strip()
     perpetrator = get_public_atrocity(request)
-    woreda = request.GET.get('woreda', '').strip()
+    woreda = get_public_woreda(request)
     gender = request.GET.get('gender', '').strip()
     sort = request.GET.get('sort', 'newest').strip()
 
@@ -238,7 +261,7 @@ def get_unverified_victim_queryset():
 def filter_unverified_victims(queryset, request):
     query = request.GET.get('q', '').strip()
     perpetrator = get_public_atrocity(request)
-    woreda = request.GET.get('woreda', '').strip()
+    woreda = get_public_woreda(request)
 
     if query:
         queryset = queryset.filter(case_insensitive_contains(query, 'location', 'source', 'remark'))
@@ -591,7 +614,7 @@ def civilian_victims_by_name(request):
         'filters': {
             'q': request.GET.get('q', '').strip(),
             'perpetrator': get_public_atrocity(request),
-            'woreda': request.GET.get('woreda', '').strip(),
+            'woreda': get_public_woreda(request),
             'gender': request.GET.get('gender', '').strip(),
             'sort': request.GET.get('sort', 'newest').strip(),
         },
@@ -628,7 +651,7 @@ def Civilian_victim_photo_page(request):
         'filters': {
             'q': request.GET.get('q', '').strip(),
             'perpetrator': get_public_atrocity(request),
-            'woreda': request.GET.get('woreda', '').strip(),
+            'woreda': get_public_woreda(request),
             'date_from': date_from,
             'date_to': date_to,
         },
@@ -648,8 +671,8 @@ def Search_civilian(request):
     query_params = {}
     if request.GET.get('atrocity'):
         query_params['perpetrator'] = request.GET.get('atrocity')
-    if request.GET.get('woreda'):
-        query_params['woreda'] = request.GET.get('woreda')
+    if woreda := get_public_woreda(request):
+        query_params['woreda'] = woreda
     if request.GET.get('q'):
         query_params['q'] = request.GET.get('q')
     querystring = urllib.parse.urlencode(query_params)
@@ -666,7 +689,7 @@ def Civilian_victim_by_map(request):
     return render(request, 'civilian_victims_map.html', context)
 
 def Civilian_victim_by_map_info(request, woreda_pr):
-    woreda_pr = woreda_pr.title().replace('-', ' ')
+    woreda_pr = canonical_woreda_name(woreda_pr.title().replace('-', ' '))
     geolocation, woreda_list = build_victim_map(selected_woreda=woreda_pr)
     civilian_victims_by_woreda = get_verified_victim_queryset().filter(woreda_id=woreda_pr)
     page_obj = paginate_request_queryset(request, civilian_victims_by_woreda, 10)
@@ -732,7 +755,7 @@ def unverified_civilian_victims_by_name(request):
         'filters': {
             'q': request.GET.get('q', '').strip(),
             'perpetrator': get_public_atrocity(request),
-            'woreda': request.GET.get('woreda', '').strip(),
+            'woreda': get_public_woreda(request),
         },
     }
 
@@ -887,7 +910,7 @@ def View_webinar_discussion(request, id):
     return render(request, 'view_panel_discussion.html', context)
 
 def Archive_photo(request):
-    woreda = request.GET.get('woreda', '').strip()
+    woreda = get_public_woreda(request)
     photo_archives = get_photo_archive_queryset()
     if woreda:
         photo_archives = photo_archives.filter(woreda_id=woreda)
@@ -926,7 +949,7 @@ def archive_photo_detail(request, pk):
 
 
 def Search_archive_photo(request):
-    querystring = urllib.parse.urlencode({'woreda': request.GET.get('woreda', '').strip()})
+    querystring = urllib.parse.urlencode({'woreda': get_public_woreda(request)})
     return redirect(f"{reverse('archive-photo')}?{querystring}" if querystring else reverse('archive-photo'))
 
 
@@ -976,7 +999,7 @@ def Send_us_information(request):
         civilian_model.age = request.POST.get('age') or None
         civilian_model.picture = request.FILES.get('photo') or civilian_model.default_picture
         civilian_model.perpetrator = request.POST.get('perpetrator')
-        woreda_obj = Tigray_woreda.objects.get(woreda_name = request.POST.get('woreda'))
+        woreda_obj = Tigray_woreda.objects.get(woreda_name=canonical_woreda_name(request.POST.get('woreda', '')))
         civilian_model.woreda = woreda_obj
         civilian_model.zone = woreda_obj.zone
         civilian_model.place_of_killing = request.POST.get('place')
@@ -1105,7 +1128,7 @@ def Send_archive(request):
             </body>
             
             </html>
-            '''.format(request.POST.get('sender_fullname'), request.POST.get('sender_email'), request.POST.get('sender_address'), request.POST['sender_phone'], request.POST['location'], request.POST['woreda'], request.POST['date_of_event'], request.POST['description'])
+            '''.format(request.POST.get('sender_fullname'), request.POST.get('sender_email'), request.POST.get('sender_address'), request.POST['sender_phone'], request.POST['location'], canonical_woreda_name(request.POST['woreda']), request.POST['date_of_event'], request.POST['description'])
     
         email_from = request.POST['sender_email']
         email_to = [settings.EMAIL_HOST_USER]
@@ -1227,7 +1250,7 @@ def add_civilian_victim(request):
         woreda_obj = Tigray_woreda.objects.only(
             'woreda_name',
             'zone',
-        ).get(woreda_name=request.POST.get('woreda'))
+        ).get(woreda_name=canonical_woreda_name(request.POST.get('woreda', '')))
         civilian_model.woreda = woreda_obj
         civilian_model.zone = woreda_obj.zone
         civilian_model.place_of_killing = request.POST.get('place')
@@ -1412,7 +1435,7 @@ def Add_unverified_civilian(request):
         woreda_obj = Tigray_woreda.objects.only(
             'woreda_name',
             'zone',
-        ).get(woreda_name=request.POST.get('woreda'))
+        ).get(woreda_name=canonical_woreda_name(request.POST.get('woreda', '')))
         unverified_model.woreda = woreda_obj
         unverified_model.zone = woreda_obj.zone
         unverified_model.source = request.POST.get('source')

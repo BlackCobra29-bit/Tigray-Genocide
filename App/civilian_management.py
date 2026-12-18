@@ -107,7 +107,7 @@ def _search_queryset(queryset, search, include_status):
         "perpetrator",
         "remark",
     )
-    if search.isdigit():
+    if search.isdecimal():
         filters |= Q(age=int(search))
 
     normalized = search.casefold()
@@ -354,7 +354,7 @@ def _search_unverified_queryset(queryset, search):
         "source_link",
         "remark",
     )
-    if search.isdigit():
+    if search.isdecimal():
         filters |= Q(number_of_civilian=int(search))
 
     normalized = search.casefold()

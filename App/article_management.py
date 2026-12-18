@@ -4,6 +4,7 @@ from django.utils.formats import date_format
 from django.utils.html import conditional_escape, format_html
 
 from .models import Analysis_articles
+from .text_search import case_insensitive_contains
 
 
 MAX_ARTICLE_TABLE_PAGE_SIZE = 100
@@ -53,11 +54,12 @@ def _search_article_queryset(queryset, search):
     if not search:
         return queryset
 
-    filters = (
-        Q(title__icontains=search)
-        | Q(author__first_name__icontains=search)
-        | Q(author__last_name__icontains=search)
-        | Q(author__username__icontains=search)
+    filters = case_insensitive_contains(
+        search,
+        "title",
+        "author__first_name",
+        "author__last_name",
+        "author__username",
     )
 
     normalized = search.casefold()
