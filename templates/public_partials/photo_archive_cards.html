@@ -1,17 +1,7 @@
-{% load static %}
-
 {% for item in page %}
 <div class="col-xl-4 col-md-6 portfolio-item filter-app">
   <div class="portfolio-wrap">
-    {% if item.graphic == True %}
-    <a href="{{ item.photo.url }}" data-gallery="portfolio-gallery-app" class="glightbox" data-title="{{ item.description }}">
-      <img src="{% static 'img/graphic_img.png' %}" style="height: 200px; width: 100%;" class="img-fluid" alt="" loading="lazy">
-    </a>
-    {% else %}
-    <a href="{{ item.photo.url }}" data-gallery="portfolio-gallery-app" class="glightbox" data-title="{{ item.description }}">
-      <img src="{{ item.photo.url }}" style="height: 239px; width: 100%;" class="img-fluid" alt="" loading="lazy">
-    </a>
-    {% endif %}
+    {% include 'public_partials/photo_archive_link.html' %}
     <div class="portfolio-info">
       <h4>
         <span class="bi bi-geo-alt" id="calendar">

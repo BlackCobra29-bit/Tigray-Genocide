@@ -1,4 +1,4 @@
-Pillow
+Pillow>=11.3
 Django>=4.2,<7
 folium
 django-simple-captcha

@@ -2,6 +2,14 @@
 
 {% load custom %}
 
+{% block page_metadata %}
+    {% include 'public_partials/share_metadata.html' with title=item.full_name|title section="Civilian Victims" description=item.remark|default:item.perpetrator|striptags preview_alt=item.full_name|title %}
+{% endblock %}
+
+{% block page_assets %}
+    {% include 'public_partials/photo_share_assets.html' %}
+{% endblock %}
+
 {% block page-content %}
 
 <main id="main">
@@ -57,7 +65,7 @@
                         
                   
                         <div id="borderimg2">
-                            <img src="{{ item.picture.url }}" style="height: auto; width: auto; display: block; margin-left: auto; margin-right: auto;" class="img-fluid" id="civilian_victim">
+                            <img src="{{ item.picture.url }}" alt="{{ item.full_name|title }}" style="height: auto; width: auto; display: block; margin-left: auto; margin-right: auto;" class="img-fluid" id="civilian_victim">
                         </div>
 
                     </article>
@@ -66,7 +74,7 @@
                 <br><br>
 
                 <div class="col-xl-6 col-md-6">
-                    <article>
+                    <article class="px-3 px-lg-4">
 
                         <ul style="list-style:square">
                             <li><b>Full name</b>: {{ item.full_name|title }}</li>
@@ -127,7 +135,9 @@
                                 {{ item.remark|urlize }}
                               {% endautoescape %}  {% else %} <i>Unknown</i> {% endif %}</li>
                         </ul>
-
+                        <div class="victim-share border-top pt-3 ps-lg-3">
+                            {% include 'public_partials/photo_share.html' with share_text=item.full_name|title share_label="Share victim profile" %}
+                        </div>
                     </article>
                 </div>
 

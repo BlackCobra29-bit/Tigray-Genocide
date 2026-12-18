@@ -18,8 +18,10 @@ def get_optimized_image_url(
     max_width,
     max_height=None,
     quality=82,
+    *,
+    social_preview=False,
 ):
-    """Return a cached WebP derivative while preserving the source aspect ratio."""
+    """Cache a WebP thumbnail or a padded JPEG for social link previews."""
     original_url = _original_url(image_field)
     if not original_url:
         return ""
@@ -47,10 +49,11 @@ def get_optimized_image_url(
         ).hexdigest()
 
         source_path = PurePosixPath(source_name)
+        extension = "jpg" if social_preview else "webp"
         optimized_name = str(
             source_path.parent
             / "optimized"
-            / f"{source_path.stem}.{fingerprint}.{max_width}w.webp"
+            / f"{source_path.stem}.{fingerprint}.{max_width}w.{extension}"
         )
 
         if storage.exists(optimized_name):
@@ -68,12 +71,12 @@ def get_optimized_image_url(
                 image = image.convert("RGBA" if "transparency" in image.info else "RGB")
 
             output = BytesIO()
-            image.save(
-                output,
-                format="WEBP",
-                quality=quality,
-                method=6,
-            )
+            if social_preview:
+                # Keep the full photograph visible in a landscape preview, including portraits.
+                preview = ImageOps.pad(image.convert("RGB"), (max_width, max_height), color="#131313")
+                preview.save(output, format="JPEG", quality=quality, optimize=True)
+            else:
+                image.save(output, format="WEBP", quality=quality, method=6)
 
         saved_name = storage.save(
             optimized_name,

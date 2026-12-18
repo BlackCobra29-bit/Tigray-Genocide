@@ -6,6 +6,7 @@
 <head>
     <meta charset="utf-8">
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    {% block page_metadata %}
     <meta property="og:image" content="{% static 'img/featured-image.PNG' %}">
     {% block meta-title %} {% endblock %}
     <title>Tigray Genocide</title>
@@ -18,6 +19,7 @@
     <meta property="og:image:height" content="630">
     <meta property="og:url" content="https://tigraygenocide.com/" />
     <meta property="og:type" content="website" />
+    {% endblock %}
 
 
     <!-- Favicons -->
@@ -211,7 +213,7 @@
                 if (window.publicLightbox) {
                     window.publicLightbox.destroy();
                 }
-                window.publicLightbox = GLightbox({ selector: '.glightbox' });
+                window.publicLightbox = GLightbox({ selector: '.glightbox', moreLength: 0 });
             }
 
             if (window.AOS) {

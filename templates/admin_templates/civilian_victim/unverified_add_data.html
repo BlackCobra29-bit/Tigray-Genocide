@@ -48,13 +48,7 @@
               <div class="col-md-6 col-sm-12  form-group">
                 Atrocity <span class="required" style="color: #dc3545;">*</span>  
                 <select class="form-control" name="perpetrator" required>
-                  <option selected="" disabled=""></option>
-                  <option value="Died from lack of food">Died from lack of food</option>
-                  <option value="Died from lack of medicine">Died from lack of medicine</option>
-                  <option value="Killed by Ethiopian forces">Killed by Ethiopian forces</option>
-                  <option value="Killed by Eritrean forces">Killed by Eritrean forces</option>
-                  <option value="Killed by Ethiopian and Eritrean forces">Killed by Ethiopian and Eritrean forces</option>
-                  <option value="Killed by Amhara militia and Fano">Killed by Amhara militia and Fano</option>
+                  {% include 'atrocity_choices.html' %}
                 </select>
               </div>
 

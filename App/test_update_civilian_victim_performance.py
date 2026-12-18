@@ -100,6 +100,36 @@ class UpdateCivilianVictimPerformanceTests(TestCase):
         self.assertEqual(html.count('/static/js/select.js'), 1)
         self.assertEqual(html.count('parsley.min.js'), 1)
         self.assertLessEqual(len(asset_urls), 20)
+        self.assertNotContains(response, 'admin-delete-trigger')
+
+    def test_superuser_can_delete_from_update_and_see_success_on_management_page(self):
+        superuser = get_user_model().objects.create_superuser(
+            username='civilian-update-superuser',
+        )
+        Administrator.objects.create(user=superuser)
+        self.client.force_login(superuser)
+        delete_url = reverse('delete-civilian-victim', args=[self.victim.pk])
+        management_url = reverse('civilian-data-management')
+
+        page = self.client.get(self.url)
+        self.assertContains(page, 'class="btn btn-danger admin-delete-trigger"')
+        self.assertContains(page, f'data-delete-url="{delete_url}"')
+        self.assertContains(page, 'id="admin-delete-modal"')
+
+        response = self.client.post(
+            delete_url,
+            {'return_to_management': '1'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['redirect_url'], management_url)
+        self.assertFalse(Civilian_victims.objects.filter(pk=self.victim.pk).exists())
+        success_message = f'{self.victim.full_name} was deleted successfully.'
+        self.assertContains(
+            self.client.get(management_url),
+            f'data-message-tags="success">{success_message}</span>',
+        )
 
     def test_warm_page_reuses_cached_counts_and_woreda_choices(self):
         self.client.get(self.url)

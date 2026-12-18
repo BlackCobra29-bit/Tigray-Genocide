@@ -18,6 +18,17 @@ class Tigray_woreda(models.Model):
     def __str__(self):
         return f'{self.woreda_name}'
 
+
+class Atrocity(models.TextChoices):
+    FOOD = 'Died from lack of food', 'Died from lack of food'
+    MEDICINE = 'Died from lack of medicine', 'Died from lack of medicine'
+    ETHIOPIAN = 'Killed by Ethiopian forces', 'Killed by Ethiopian forces'
+    ERITREAN = 'Killed by Eritrean forces', 'Killed by Eritrean forces'
+    JOINT = 'Killed by Ethiopian and Eritrean forces', 'Killed by Ethiopian and Eritrean forces'
+    AMHARA_AND_FANO = 'Killed by Amhara militia\xa0and\xa0Fano', 'Killed by Amhara militia\xa0and\xa0Fano'
+    AFAR_MILITIA = 'Killed by Afar militia', 'Killed by Afar militia'
+
+
 class Civilian_victims(models.Model):
     DEFAULT_PICTURE = 'civilian_victims_pic/default.png'
     DEFAULT_FEMALE_PICTURE = 'civilian_victims_pic/default_female.jpg'
@@ -43,14 +54,7 @@ class Civilian_victims(models.Model):
     zone = models.CharField(max_length=255)
     source = models.CharField(max_length=255, null=True, blank=True)
     source_link = models.TextField(null=True, blank=False)
-    Perpetrator_Choices = [
-        ('Died from lack of food', 'Died from lack of food'),
-        ('Died from lack of medicine', 'Died from lack of medicine'),
-        ('Killed by Ethiopian forces', 'Killed by Ethiopian forces'),
-        ('Killed by Eritrean forces', 'Killed by Eritrean forces'),
-        ('Killed by Ethiopian and Eritrean forces', 'Killed by Ethiopian and Eritrean forces'),
-        ('Killed by Amhara militia and Fano', 'Killed by Amhara militia and Fano')
-    ]
+    Perpetrator_Choices = Atrocity.choices
     perpetrator = models.CharField(max_length=255, choices=Perpetrator_Choices)
     date_of_event = models.DateField(null=True, blank=True)
     remark = models.TextField(null=True, blank=True)
@@ -278,14 +282,7 @@ class Unverified_civilian(models.Model):
     id = Char32UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     location = models.CharField(max_length=255)
     number_of_civilian = models.IntegerField()
-    Perpetrator_Choices = [
-        ('Died from lack of food', 'Died from lack of food'),
-        ('Died from lack of medicine', 'Died from lack of medicine'),
-        ('Killed by Ethiopian forces', 'Killed by Ethiopian forces'),
-        ('Killed by Eritrean forces', 'Killed by Eritrean forces'),
-        ('Killed by Ethiopian and Eritrean forces', 'Killed by Ethiopian and Eritrean forces'),
-        ('Killed by Amhara militia and Fano', 'Killed by Amhara militia and Fano')
-    ]
+    Perpetrator_Choices = Atrocity.choices
     perpetrator = models.CharField(max_length=255, choices=Perpetrator_Choices)
     woreda = models.ForeignKey(Tigray_woreda, null=True, on_delete=models.DO_NOTHING)
     zone = models.CharField(max_length=255)

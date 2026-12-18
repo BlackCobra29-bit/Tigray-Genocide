@@ -59,11 +59,12 @@
                                                     </a>
                                                 </div>
                                                 <div class=" col-sm-6 emphasis">
-                                                    <a href="/Deativate-admin-account/{{ admin.id }}">
-                                                        <button type="button" class="btn btn-danger btn-sm float-right">
-                                                            <i class="bi bi-trash"> </i> Delete
-                                                        </button>
-                                                    </a>
+                                                    <button type="button" class="btn btn-danger btn-sm float-right admin-delete-trigger"
+                                                            data-delete-url="{% url 'deactivate-admin-account' admin.id %}"
+                                                            data-delete-label="{{ admin.username }}"
+                                                            data-delete-return-to-management="1" data-deactivate-account>
+                                                        <i class="bi bi-trash" aria-hidden="true"></i> Deactivate
+                                                    </button>
                                                 </div>
                                             </div>
                                         </div>

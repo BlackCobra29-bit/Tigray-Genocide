@@ -274,7 +274,7 @@ class UnverifiedCivilianDataManagementPerformanceTests(TestCase):
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
 
-        self.assertNotContains(page_response, 'id="unverified-delete-modal"')
+        self.assertContains(page_response, 'id="admin-delete-modal"')
         self.assertContains(page_response, "admin-feedback.js")
         self.assertContains(page_response, "Spinner-loading.gif")
         action_cell = data_response.json()["data"][0][0]

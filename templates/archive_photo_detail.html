@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block page_metadata %}
+  {% include 'public_partials/share_metadata.html' with title=item.location|default:item.woreda|default:"Photo" section="Photo Archive" description=item.description %}
+{% endblock %}
+
+{% block page_assets %}
+  {% include 'public_partials/photo_share_assets.html' %}
+{% endblock %}
+
+{% block page-content %}
+<main id="main">
+  <div class="breadcrumbs">
+    <nav aria-label="Breadcrumb">
+      <div class="container">
+        <ol>
+          <li><a href="{% url 'app-index' %}">Home</a></li>
+          <li><a href="{% url 'archive-photo' %}">Photo Archive</a></li>
+          <li aria-current="page">{{ item.location|default:item.woreda|default:"Photo" }}</li>
+        </ol>
+      </div>
+    </nav>
+  </div>
+  <section class="sections-bg py-4 px-3">
+    <figure class="archive-photo mx-auto mb-0 bg-white shadow-sm rounded-3 overflow-hidden">
+      {% if item.graphic %}
+      <details>
+        <summary class="p-3 text-center fw-semibold">Graphic content &middot; Show or hide photo</summary>
+      {% endif %}
+      <img class="d-block w-100" src="{{ item.photo.url }}" alt="{{ item.location|default:'Archive photo' }}">
+      {% if item.graphic %}</details>{% endif %}
+      <figcaption class="p-3 p-md-4">
+        {% include 'public_partials/photo_share.html' with share_text=item.description %}
+        <h1 class="h5 fw-semibold">{{ item.location|default:"Photo Archive" }}{% if item.woreda %}, {{ item.woreda }} Woreda{% endif %}</h1>
+        <div class="small text-muted mb-2"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i> {{ item.date_of_event|date:"d M Y"|default:"Undated" }}</div>
+        <div class="photo-caption">{{ item.description|urlize }}</div>
+      </figcaption>
+    </figure>
+  </section>
+</main>
+{% endblock %}

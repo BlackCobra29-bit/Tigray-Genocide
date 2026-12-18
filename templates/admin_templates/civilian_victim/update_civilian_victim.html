@@ -119,8 +119,11 @@
                 </div>
               
                 <div class="form-group">
-                  <div class="col-md-11 col-sm-9  offset-md-5"><br>
+                  <div class="col-12 d-flex justify-content-center pt-4">
                     <button type="submit" class="btn btn-success">Update</button>
+                    {% if request.user.is_superuser %}
+                    {% include 'admin_templates/delete_button.html' with delete_route='delete-civilian-victim' record_id=object.pk record_label=form.initial.full_name only %}
+                    {% endif %}
                   </div>
                 </div>
 

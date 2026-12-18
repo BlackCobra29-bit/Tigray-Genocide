@@ -102,7 +102,10 @@
   }
 
   function setFormSubmitting(form, submitting) {
-    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+    var buttons = form.querySelectorAll(
+      'button[type="submit"], input[type="submit"], button.admin-delete-trigger'
+    );
+    buttons.forEach(function (button) {
       button.disabled = submitting;
     });
   }
@@ -230,12 +233,11 @@
   }
 
   function reloadContainingTable(trigger) {
-    if (!window.jQuery || !window.jQuery.fn.DataTable) {
-      return;
-    }
     var tableElement = trigger.closest('table');
     if (
       tableElement &&
+      window.jQuery &&
+      window.jQuery.fn.DataTable &&
       window.jQuery.fn.DataTable.isDataTable(tableElement)
     ) {
       var dataTable = window.jQuery(tableElement).DataTable();
@@ -257,12 +259,20 @@
   function deleteRecord(trigger) {
     var deleteUrl = trigger.dataset.deleteUrl;
     var fallback = trigger.dataset.deleteError || 'The record could not be deleted. Please try again.';
+    var returnToManagement = trigger.dataset.deleteReturnToManagement;
+    var form = trigger.form;
+    var navigating = false;
 
     showLoading();
     trigger.setAttribute('aria-disabled', 'true');
+    if (form) {
+      setFormSubmitting(form, true);
+    }
 
     window.fetch(deleteUrl, {
       method: 'POST',
+      body: returnToManagement ?
+        new window.URLSearchParams({ return_to_management: returnToManagement }) : undefined,
       credentials: 'same-origin',
       headers: {
         'Accept': 'application/json',
@@ -271,22 +281,127 @@
       }
     }).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (payload) {
-        if (!response.ok) {
-          var requestError = new Error(errorMessage(payload, fallback));
-          requestError.payload = payload;
-          throw requestError;
+        if (!response.ok || response.redirected || !payload.message ||
+            (returnToManagement && !payload.redirect_url)) {
+          throw new Error(errorMessage(payload, fallback));
         }
         return payload;
       });
     }).then(function (payload) {
-      notify('success', payload.message || 'The record was deleted successfully.');
+      if (returnToManagement) {
+        window.location.replace(payload.redirect_url);
+        navigating = true;
+        return;
+      }
+      notify('success', payload.message);
       reloadContainingTable(trigger);
     }).catch(function (requestError) {
       notify('error', requestError.message || fallback, { duration: 6500 });
     }).finally(function () {
+      if (navigating) {
+        return;
+      }
       trigger.removeAttribute('aria-disabled');
+      if (form) {
+        setFormSubmitting(form, false);
+      }
       hideLoading();
     });
+  }
+
+  function showDeletePhoto($modal, trigger, label) {
+    var photoUrl = trigger.dataset.deletePhotoUrl;
+    if (!photoUrl) {
+      return;
+    }
+
+    var $preview = $modal.find('[data-delete-photo-preview]');
+    var $frame = $preview.find('[data-delete-photo-frame]');
+    var $status = $preview.find('[data-delete-photo-status]');
+    var $reveal = $preview.find('[data-delete-photo-reveal]');
+
+    function loadPhoto() {
+      if (document.activeElement === $reveal[0]) {
+        $modal.find('[data-dismiss="modal"]').trigger('focus');
+      }
+      $reveal.prop('hidden', true);
+      $status.text('Loading photo…');
+
+      window.jQuery('<img>', { alt: 'Archived photo for ' + label, hidden: true })
+        .one('load', function () {
+          this.hidden = false;
+          $status.empty();
+          $modal.modal('handleUpdate');
+        })
+        .one('error', function () {
+          this.remove();
+          $status.text('Photo preview is unavailable.');
+        })
+        .appendTo($frame)
+        .attr('src', photoUrl);
+    }
+
+    $preview.prop('hidden', false);
+    if (trigger.dataset.deletePhotoGraphic === 'true') {
+      $reveal.prop('hidden', false).one('click', loadPhoto);
+    } else {
+      loadPhoto();
+    }
+
+    $modal.one('hidden.bs.modal', function () {
+      $reveal.off('click', loadPhoto).prop('hidden', true);
+      $frame.empty();
+      $status.empty();
+      $preview.prop('hidden', true);
+    });
+  }
+
+  function confirmDelete(trigger) {
+    var $modal = window.jQuery('#admin-delete-modal');
+    var $yes = $modal.find('[data-confirm-delete]');
+
+    if ($modal.hasClass('show')) {
+      return;
+    }
+
+    var label = trigger.dataset.deleteLabel || trigger.dataset.deleteTitle ||
+      trigger.dataset.deleteName || 'this record';
+    var deactivate = trigger.hasAttribute('data-deactivate-account');
+    var title = deactivate ? 'Deactivate account?' : 'Delete record?';
+    var warning = deactivate ?
+      'This will deactivate the administrator account' : 'This will permanently delete';
+    var warningLabel = label;
+    var photoLocation = trigger.dataset.deletePhotoLocation;
+    if (photoLocation !== undefined) {
+      photoLocation = photoLocation.trim();
+      title = 'Delete photo archive entry?';
+      if (photoLocation) {
+        warning = 'This will permanently delete the photo archive entry for the event in';
+      }
+      warningLabel = photoLocation || 'this photo archive entry';
+    }
+
+    $modal.find('#admin-delete-title').text(title);
+    $modal.find('[data-delete-warning]').text(warning);
+    $modal.find('[data-delete-record-label]').text(warningLabel);
+    $modal.find('[data-delete-consequence]').text(deactivate ?
+      'This account will lose access to the admin area.' : 'This action cannot be undone.');
+    showDeletePhoto($modal, trigger, label);
+
+    function confirm() {
+      $modal.modal('hide');
+      deleteRecord(trigger);
+    }
+
+    $yes.one('click', confirm);
+    $modal.one('shown.bs.modal', function () {
+      $modal.find('[data-dismiss="modal"]').trigger('focus');
+    });
+    $modal.one('hidden.bs.modal', function () {
+      $yes.off('click', confirm);
+      trigger.focus();
+    });
+    $modal.modal('show');
   }
 
   function handleDeleteClick(event) {
@@ -296,36 +411,13 @@
     }
 
     event.preventDefault();
-    if (trigger.getAttribute('aria-disabled') === 'true') {
+    if (trigger.disabled || trigger.getAttribute('aria-disabled') === 'true' ||
+        !window.jQuery || !window.jQuery.fn.modal) {
       return;
     }
 
-    if (window.jQuery) {
-      window.jQuery('[data-toggle="tooltip"]').tooltip('hide');
-    }
-
-    var now = Date.now();
-    var confirmedUntil = Number(trigger.dataset.adminConfirmedUntil || 0);
-    if (confirmedUntil > now) {
-      delete trigger.dataset.adminConfirmedUntil;
-      deleteRecord(trigger);
-      return;
-    }
-
-    var label = trigger.dataset.deleteLabel || trigger.dataset.deleteTitle ||
-      trigger.dataset.deleteName || 'this record';
-    trigger.dataset.adminConfirmedUntil = String(now + 5000);
-    notify(
-      'warning',
-      'Click Delete again within 5 seconds to permanently delete ' + label + '.',
-      { duration: 5000 }
-    );
-
-    window.setTimeout(function () {
-      if (Number(trigger.dataset.adminConfirmedUntil || 0) <= Date.now()) {
-        delete trigger.dataset.adminConfirmedUntil;
-      }
-    }, 5100);
+    window.jQuery('[data-toggle="tooltip"]').tooltip('hide');
+    confirmDelete(trigger);
   }
 
   function consumeDjangoMessages() {

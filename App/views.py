@@ -3,6 +3,7 @@ import subprocess
 import os
 from tempfile import TemporaryDirectory
 from django.conf import settings
+from django.templatetags.static import static
 from django.http import Http404, HttpResponse
 from datetime import datetime
 from django.db.models import Sum, Count
@@ -76,7 +77,8 @@ from .civilian_management import (
     build_unverified_management_payload,
 )
 from .dashboard_summary import get_admin_dashboard_summary
-from .homepage import PERPETRATOR_GROUPS, get_homepage_summary
+from .atrocities import PERPETRATOR_GROUPS
+from .homepage import get_homepage_summary
 from .image_optimization import get_optimized_image_url
 from .photo_archive_management import build_photo_archive_management_payload
 from .text_search import case_insensitive_contains
@@ -114,13 +116,10 @@ PUBLIC_TABLE_PAGE_SIZE = 10
 PUBLIC_GRID_BATCH_SIZE = 30
 PUBLIC_ARCHIVE_PAGE_SIZE = 30
 PUBLIC_ARTICLE_PAGE_SIZE = 12
-PUBLIC_ATROCITY_OPTIONS = tuple(
-    label.replace('\xa0', ' ') for _, label in Civilian_victims.Perpetrator_Choices
-)
-PUBLIC_ATROCITY_VALUES = dict(PERPETRATOR_GROUPS)
+PUBLIC_ATROCITY_OPTIONS = tuple(PERPETRATOR_GROUPS)
 PUBLIC_ATROCITY_LABELS = {
     value: label
-    for label, values in PERPETRATOR_GROUPS
+    for label, values in PERPETRATOR_GROUPS.items()
     for value in values
 }
 
@@ -206,7 +205,7 @@ def filter_verified_victims(queryset, request):
         queryset = queryset.filter(case_insensitive_contains(query, 'full_name'))
     if perpetrator:
         queryset = queryset.filter(
-            perpetrator__in=PUBLIC_ATROCITY_VALUES.get(perpetrator, (perpetrator,))
+            perpetrator__in=PERPETRATOR_GROUPS.get(perpetrator, (perpetrator,))
         )
     if woreda:
         queryset = queryset.filter(woreda_id=woreda)
@@ -245,7 +244,7 @@ def filter_unverified_victims(queryset, request):
         queryset = queryset.filter(case_insensitive_contains(query, 'location', 'source', 'remark'))
     if perpetrator:
         queryset = queryset.filter(
-            perpetrator__in=PUBLIC_ATROCITY_VALUES.get(perpetrator, (perpetrator,))
+            perpetrator__in=PERPETRATOR_GROUPS.get(perpetrator, (perpetrator,))
         )
     if woreda:
         queryset = queryset.filter(woreda_id=woreda)
@@ -693,6 +692,7 @@ def view_victim_info(request, id):
             'perpetrator',
             'place_of_killing',
             'woreda__woreda_name',
+            'zone',
             'source',
             'source_link',
             'date_of_event',
@@ -702,8 +702,18 @@ def view_victim_info(request, id):
         id=id,
     )
 
+    if not civilian_victim_item.picture:
+        civilian_victim_item.picture = civilian_victim_item.default_picture
+    picture = civilian_victim_item.picture
+    preview = picture.url
+    if picture.name not in (Civilian_victims.DEFAULT_PICTURE, Civilian_victims.DEFAULT_FEMALE_PICTURE):
+        preview = get_optimized_image_url(picture, 1200, 630, social_preview=True)
+
     context = {
-        'item': civilian_victim_item
+        'item': civilian_victim_item,
+        'share_url': request.build_absolute_uri(reverse('view-victim-info', args=[civilian_victim_item.pk])),
+        'preview_url': request.build_absolute_uri(preview),
+        'preview_is_jpeg': preview != picture.url,
     }
 
     return render(request, 'view_victim_info.html', context)
@@ -885,14 +895,14 @@ def Archive_photo(request):
 
     context = {
         'page': page,
-        'filtered_count': photo_archives.count(),
-        'woreda_list': get_public_woredas(),
+        'filtered_count': page.paginator.count,
         'woreda': woreda,
         'next_querystring': build_querystring(request, page=page.next_page_number()) if page.has_next() else '',
     }
     if is_partial_request(request) and (request.GET.get('append') == '1' or request.GET.get('page')):
         return render(request, 'public_partials/photo_archive_batch.html', context)
 
+    context['woreda_list'] = get_public_woredas()
     return render_public_response(
         request,
         'archive_by_photo.html',
@@ -900,7 +910,21 @@ def Archive_photo(request):
         partial_template='public_partials/photo_archive_results.html',
     )
     
-# a method view to search a specfic photo archive by woreda
+
+def archive_photo_detail(request, pk):
+    item = get_object_or_404(get_photo_archive_queryset(), pk=pk)
+    if item.graphic:
+        preview = static('img/graphic_img.png')
+    else:
+        preview = get_optimized_image_url(item.photo, 1200, 630, social_preview=True)
+    return render(request, 'archive_photo_detail.html', {
+        'item': item,
+        'share_url': request.build_absolute_uri(request.path),
+        'preview_url': request.build_absolute_uri(preview),
+        'preview_is_jpeg': not item.graphic and preview != item.photo.url,
+    })
+
+
 def Search_archive_photo(request):
     querystring = urllib.parse.urlencode({'woreda': request.GET.get('woreda', '').strip()})
     return redirect(f"{reverse('archive-photo')}?{querystring}" if querystring else reverse('archive-photo'))
@@ -936,6 +960,7 @@ def Watch_video(request, id):
 def Send_us_information(request):
 
     context = {
+        'atrocity_choices': Civilian_victims.Perpetrator_Choices,
         'woreda_list': Tigray_woreda.objects.all(),
     }
 
@@ -1236,6 +1261,7 @@ def add_civilian_victim(request):
     context = {
         'pending_count': get_admin_pending_count(),
         'Administrator': administrator,
+        'atrocity_choices': Civilian_victims.Perpetrator_Choices,
         'woreda_list': get_admin_civilian_woreda_names(),
         'success_message': success_message,
     }
@@ -1340,6 +1366,17 @@ class Update_Civilian_Victim(
 
         return reverse('civilian-data-management')
 
+
+def _admin_delete_response(request, message, management_route, *, can_return_to_pending=False):
+    payload = {'message': message}
+    return_to = request.POST.get('return_to_management')
+    if return_to == '1' or (return_to == 'pending' and can_return_to_pending):
+        destination = 'pending-posts-management' if return_to == 'pending' else management_route
+        messages.success(request, message)
+        payload['redirect_url'] = reverse(destination)
+    return JsonResponse(payload)
+
+
 @login_required(
     login_url=settings.LOGIN_URL,
     redirect_field_name='authentication_required',
@@ -1356,9 +1393,12 @@ def delete_civilian_victim_item(request, pk):
     victim_name = civilian_victim.full_name
     civilian_victim.delete()
 
-    return JsonResponse({
-        'message': f'{victim_name} was deleted successfully.',
-    })
+    return _admin_delete_response(
+        request,
+        f'{victim_name} was deleted successfully.',
+        'civilian-data-management',
+        can_return_to_pending=True,
+    )
 
 @login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
 def Add_unverified_civilian(request):
@@ -1393,6 +1433,7 @@ def Add_unverified_civilian(request):
     context = {
         'pending_count': get_admin_pending_count(),
         'Administrator': administrator,
+        'atrocity_choices': Unverified_civilian.Perpetrator_Choices,
         'woreda_list': get_admin_civilian_woreda_names(),
     }
 
@@ -1487,12 +1528,11 @@ def delete_unverified_civilian_victim(request, pk):
     victim_location = unverified_civilian_victim.location
     unverified_civilian_victim.delete()
 
-    return JsonResponse({
-        'message': (
-            f'Unverified civilian data for {victim_location} '
-            'was deleted successfully.'
-        ),
-    })
+    return _admin_delete_response(
+        request,
+        f'Unverified civilian data for {victim_location} was deleted successfully.',
+        'unverified-civilian-data-management',
+    )
 
 
 @login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
@@ -1716,9 +1756,12 @@ def delete_analysis_article(request, pk):
     article_title = article.title
     article.delete()
 
-    return JsonResponse({
-        'message': f'{article_title} was deleted successfully.',
-    })
+    return _admin_delete_response(
+        request,
+        f'{article_title} was deleted successfully.',
+        'analysis-article-management',
+        can_return_to_pending=True,
+    )
 
 @login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
 def Add_webinar_discussion(request):
@@ -1838,9 +1881,9 @@ def delete_webinar_discussion(request, pk):
     webinar_title = webinar.webinar_title
     webinar.delete()
 
-    return JsonResponse({
-        'message': f'{webinar_title} was deleted successfully.',
-    })
+    return _admin_delete_response(
+        request, f'{webinar_title} was deleted successfully.', 'webinar-discussion-management',
+    )
 
 @login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
 def Archive_create_photo(request):
@@ -1967,9 +2010,9 @@ def delete_photo_archive(request, pk):
     archive_label = photo_archive.location or 'Photo archive'
     photo_archive.delete()
 
-    return JsonResponse({
-        'message': f'{archive_label} was deleted successfully.',
-    })
+    return _admin_delete_response(
+        request, f'{archive_label} was deleted successfully.', 'manage-photo-archive',
+    )
 
 @login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
 def Archive_create_video(request):
@@ -2096,9 +2139,9 @@ def delete_video_archive(request, pk):
     archive_label = video_archive.location or 'Video archive'
     video_archive.delete()
 
-    return JsonResponse({
-        'message': f'{archive_label} was deleted successfully.',
-    })
+    return _admin_delete_response(
+        request, f'{archive_label} was deleted successfully.', 'manage-video-archive',
+    )
 
 @login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
 def Create_admin_account(request):
@@ -2346,24 +2389,29 @@ class Update_admin_permissions(LoginRequiredMixin, SuccessMessageMixin, UpdateVi
         
 @login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
 def Deactivate_admin_account(request, admin_id):
+    if not request.user.is_superuser:
+        return JsonResponse(
+            {'detail': 'Only superusers can deactivate administrator accounts.'},
+            status=403,
+        )
 
-    pending_count = Civilian_victims.objects.filter(approval = False).count() + Analysis_articles.objects.filter(approval=False, draft=False).count()
-
-    context = {
-        'pending_count': pending_count,
-    }
-
-    user_model = User.objects.get(id = admin_id)
+    account = get_object_or_404(User, id=admin_id, is_superuser=False, is_active=True)
 
     if request.method == 'POST':
-        user_model.is_active = False
-        user_model.save()
+        account.is_active = False
+        account.save(update_fields=['is_active'])
 
-        messages.success(request, 'Admin account removed successfully')
+        message = 'Admin account deactivated successfully.'
+        if _is_ajax_request(request) and request.POST.get('return_to_management') == '1':
+            return _admin_delete_response(request, message, 'manage-admin-account')
+        messages.success(request, message)
+        return redirect('manage-admin-account')
 
-        return redirect('/Manage-admin-account/')
-
-    return render(request, 'admin_templates/account_templates/deactivate_admin_account.html', context)
+    return render(
+        request,
+        'admin_templates/account_templates/deactivate_admin_account.html',
+        {'pending_count': get_admin_pending_count()},
+    )
 
         
 @login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')

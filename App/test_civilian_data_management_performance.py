@@ -399,7 +399,9 @@ class CivilianDataManagementPerformanceTests(TestCase):
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
 
-        self.assertNotContains(page_response, 'id="civilian-delete-modal"')
+        self.assertContains(page_response, 'id="admin-delete-modal"')
+        self.assertContains(page_response, 'data-dismiss="modal">No</button>')
+        self.assertContains(page_response, 'data-confirm-delete>Yes</button>')
         self.assertContains(page_response, "admin-feedback.js")
         self.assertContains(page_response, "Spinner-loading.gif")
         action_cell = data_response.json()["data"][0][0]
@@ -407,6 +409,10 @@ class CivilianDataManagementPerformanceTests(TestCase):
         self.assertIn(f'data-delete-url="{delete_url}"', action_cell)
         self.assertEqual(get_delete_response.status_code, 405)
         self.assertEqual(post_delete_response.status_code, 200)
+        self.assertEqual(
+            post_delete_response.json()["message"],
+            f"{victim.full_name} was deleted successfully.",
+        )
         self.assertFalse(
             Civilian_victims.objects.filter(pk=victim.pk).exists()
         )

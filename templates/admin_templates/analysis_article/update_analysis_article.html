@@ -59,13 +59,16 @@
 
               
                 <div class="form-group">
-                  <div class="col-md-11 col-sm-9  offset-md-5"><br>
+                  <div class="col-12 d-flex flex-wrap justify-content-center pt-4">
                     <button type="submit" class="btn btn-warning" name="save_draft" value="true">
                       Save as Draft
                     </button>
                     <button type="submit" class="btn btn-success" name="update" value="true">
                       Update
                     </button>
+                    {% if request.user.is_superuser or object.draft %}
+                    {% include 'admin_templates/delete_button.html' with delete_route='delete-analysis-article' record_id=object.pk record_label=form.initial.title only %}
+                    {% endif %}
                     {% if object.draft %}
                     <button type="submit" class="btn btn-info" name="publish" value="true">
                       Publish

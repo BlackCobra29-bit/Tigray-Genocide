@@ -100,7 +100,7 @@ class ArticleManagementTests(TestCase):
             reverse("analysis-article-management-data"),
         )
         self.assertContains(response, "<tbody></tbody>")
-        self.assertNotContains(response, 'id="article-delete-modal"')
+        self.assertContains(response, 'id="admin-delete-modal"')
         self.assertContains(response, "admin-feedback.js")
         self.assertContains(response, "Spinner-loading.gif")
         self.assertNotContains(response, "Published article")
@@ -358,7 +358,12 @@ class ArticleManagementTests(TestCase):
         self.assertContains(draft_response, 'name="save_draft"')
         self.assertContains(draft_response, 'name="update"')
         self.assertContains(draft_response, 'name="publish"')
+        self.assertContains(
+            draft_response,
+            f'data-delete-url="{reverse("delete-analysis-article", args=[self.analyst_draft.pk])}"',
+        )
         self.assertNotContains(published_response, 'name="publish"')
+        self.assertNotContains(published_response, 'class="btn btn-danger admin-delete-trigger"')
         self.assertNotContains(draft_response, 'name="approval"')
         self.assertNotContains(draft_response, 'name="draft"')
 

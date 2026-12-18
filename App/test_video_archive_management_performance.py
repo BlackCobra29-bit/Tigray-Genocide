@@ -94,7 +94,7 @@ class VideoArchiveManagementPerformanceTests(TestCase):
             reverse("video-archive-management-data"),
         )
         self.assertContains(response, "<tbody></tbody>")
-        self.assertNotContains(response, 'id="video-archive-delete-modal"')
+        self.assertContains(response, 'id="admin-delete-modal"')
         self.assertContains(response, "admin-feedback.js")
         self.assertContains(response, "Spinner-loading.gif")
         self.assertNotContains(response, "Video archive description 00")

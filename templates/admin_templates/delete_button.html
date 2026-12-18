@@ -1,0 +1,10 @@
+<button type="button" class="btn btn-danger admin-delete-trigger"
+        data-delete-url="{% url delete_route record_id %}"
+        data-delete-label="{{ record_label }}"
+        data-delete-return-to-management="{{ return_to|default:'1' }}"
+        {% if photo_location is not None %}data-delete-photo-location="{{ photo_location }}"{% endif %}
+        {% if preview_photo %}
+        data-delete-photo-url="{{ preview_photo.url }}"
+        data-delete-photo-graphic="{{ preview_graphic|yesno:'true,false' }}"
+        {% endif %}
+        {% if deactivate %}data-deactivate-account{% endif %}>{{ button_label|default:"Delete" }}</button>

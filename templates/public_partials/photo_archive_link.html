@@ -1,0 +1,16 @@
+{% load static %}
+{% url 'archive-photo-detail' item.pk as photo_path %}
+<a href="{{ photo_path }}" hx-boost="false" class="glightbox" data-gallery="portfolio-gallery-app"
+   data-href="{{ item.photo.url }}" data-type="image" data-alt="{{ item.location|default:'Archive photo' }}">
+  {% if item.graphic %}
+    <img src="{% static 'img/graphic_img.png' %}" style="height: 200px; width: 100%;" class="img-fluid"
+         alt="Graphic content. Open photo from {{ item.location|default:'the archive' }}" loading="lazy" decoding="async">
+  {% else %}
+    <img src="{{ thumbnail|default:item.photo.url }}" style="height: 239px; width: 100%;" class="img-fluid"
+         alt="Open photo from {{ item.location|default:'the archive' }}" loading="lazy" decoding="async">
+  {% endif %}
+  <template class="glightbox-desc">
+    {% include 'public_partials/photo_share.html' with share_url=request.scheme|add:'://'|add:request.get_host|add:photo_path share_text=item.description %}
+    <div class="photo-caption">{{ item.description|urlize }}</div>
+  </template>
+</a>

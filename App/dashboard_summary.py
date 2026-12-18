@@ -3,6 +3,7 @@ from django.db.models import Count, Q, Sum
 import plotly.graph_objs as go
 from plotly.offline import plot
 
+from .atrocities import build_atrocity_chart
 from .models import (
     Analysis_articles,
     Civilian_victims,
@@ -13,7 +14,7 @@ from .models import (
 )
 
 
-ADMIN_DASHBOARD_SUMMARY_CACHE_KEY = "admin-dashboard:summary:v1"
+ADMIN_DASHBOARD_SUMMARY_CACHE_KEY = "admin-dashboard:summary:v4"
 ADMIN_DASHBOARD_SUMMARY_CACHE_TIMEOUT = 60
 
 ZONE_LABELS = [
@@ -26,16 +27,6 @@ ZONE_LABELS = [
     "Mekelle Special",
     "Other",
 ]
-
-PERPETRATOR_LABELS = [
-    "Died from lack of food",
-    "Killed by Eritrean forces",
-    "Died from lack of medicine",
-    "Killed by Ethiopian forces",
-    "Killed by Ethiopian and Eritrean forces",
-    "Killed by Amhara militiaÂ andÂ Fano",
-]
-PERPETRATOR_LABELS[-1] = "Killed by Amhara militia\u00a0and\u00a0Fano"
 
 GENDER_LABELS = ["Male", "Female", "Unknown"]
 
@@ -135,60 +126,11 @@ def build_admin_dashboard_summary():
     ]
     bar_percentages = _percentages(bar_data_points, count_civilian, 2)
 
-    verified_perpetrator_counts = {
-        item["perpetrator"]: item["count"]
-        for item in Civilian_victims.objects.filter(approval=True)
-        .values("perpetrator")
-        .annotate(count=Count("id"))
-    }
-    unverified_perpetrator_counts = {
-        item["perpetrator"]: item["total"] or 0
-        for item in Unverified_civilian.objects.values("perpetrator").annotate(
-            total=Sum("number_of_civilian")
-        )
-    }
-
-    pie_labels = []
-    pie_values = []
-    for label in PERPETRATOR_LABELS:
-        value = (
-            verified_perpetrator_counts.get(label, 0)
-            + unverified_perpetrator_counts.get(label, 0)
-        )
-        if value > 0:
-            percentage = round((value / count_civilian) * 100, 1) if count_civilian else 0
-            pie_labels.append(f"{label} ({percentage}%)")
-            pie_values.append(value)
-
-    pie_chart = go.Figure(
-        data=[
-            go.Pie(
-                labels=pie_labels,
-                values=pie_values,
-                hoverinfo="label+value",
-                textinfo="value+percent",
-                textposition="inside",
-            )
-        ]
-    )
+    pie_chart = build_atrocity_chart(count_civilian + total_unverified)
     pie_chart.update_layout(
         autosize=True,
         margin=dict(l=0, r=0, t=30, b=0),
         legend=dict(orientation="h", yanchor="top", y=1.5),
-    )
-    pie_chart.update_traces(
-        marker=dict(
-            colors=[
-                "rgb(13, 93, 149)",
-                "rgb(36, 102, 71)",
-                "#2ca02c",
-                "#d62728",
-                "rgb(126, 34, 189)",
-                "rgb(121, 53, 40)",
-            ]
-        ),
-        textinfo="value+percent",
-        textfont=dict(color="white", size=14),
     )
 
     verified_gender_counts = {

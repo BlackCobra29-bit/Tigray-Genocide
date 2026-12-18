@@ -25,6 +25,21 @@
   width: 64px;
 }
 
+.admin-delete-photo-frame {
+  background-color: #f4f6f8;
+  border-radius: .25rem;
+}
+
+.admin-delete-photo-frame img {
+  display: block;
+  height: auto;
+  margin: 0 auto;
+  max-height: min(42vh, 320px);
+  max-width: 100%;
+  object-fit: contain;
+  width: auto;
+}
+
 .notyf {
   z-index: 11000;
 }

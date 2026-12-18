@@ -1,13 +1,61 @@
 from datetime import date
 from html import unescape
+from io import BytesIO
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
+from uuid import uuid4
 
+from PIL import Image
 from django.core.cache import cache
+from django.core.files.base import ContentFile
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils.html import strip_tags
 
 from .models import Civilian_victims, Photo_archive, Tigray_woreda, Unverified_civilian
+
+
+class VictimProfileSharingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.victim = Civilian_victims.objects.create(
+            full_name='Sample & Family', gender='Female', zone='Central Tigray',
+            remark='A <b>public</b> remark.', approval=True, picture='',
+            sender_email='private@example.org',
+        )
+        cls.path = reverse('view-victim-info', args=[cls.victim.pk])
+
+    def test_share_buttons_follow_the_remark_and_use_the_profile_url(self):
+        response = self.client.get(self.path, {'source': 'gallery'}, secure=True, HTTP_HX_REQUEST='true')
+        url = 'https://testserver' + self.path
+        html = response.content.decode()
+        self.assertLess(html.index('<b>Remark</b>'), html.index('aria-label="Share victim profile"'))
+        self.assertContains(response, 'js/photo-share.js')
+        self.assertContains(response, f'data-copy-photo="{url}"', count=1)
+        self.assertContains(response, quote(url, safe=''), count=5)
+        self.assertContains(response, 'Sample%20%26%20Family', count=3)
+        self.assertContains(response, f'property="og:url" content="{url}"')
+        self.assertContains(response, 'property="og:description" content="A public remark."')
+        self.assertContains(response, Civilian_victims.DEFAULT_FEMALE_PICTURE)
+        self.assertNotContains(response, 'private@example.org')
+
+    def test_shared_profile_uses_the_victims_own_portrait(self):
+        with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=folder):
+            portrait = BytesIO()
+            Image.new('RGB', (100, 160), 'white').save(portrait, format='PNG')
+            self.victim.picture.save('portrait.png', ContentFile(portrait.getvalue()))
+            response = self.client.get(self.path)
+            preview = response.context['preview_url']
+            self.assertTrue(preview.endswith('.jpg'))
+            self.assertContains(response, f'property="og:image" content="{preview}"')
+            self.assertContains(response, f'name="twitter:image" content="{preview}"')
+            self.assertContains(response, f'src="{self.victim.picture.url}"')
+
+    def test_unapproved_profiles_are_not_public(self):
+        Civilian_victims.objects.filter(pk=self.victim.pk).update(approval=False)
+        self.assertEqual(self.client.get(self.path).status_code, 404)
 
 
 class CivilianVictimsByNameTests(TestCase):
@@ -560,18 +608,22 @@ class PhotoArchivePerformanceTests(TestCase):
                 description=f'Archive description {index:02d}',
                 photo=f'photo_archive/test-{index:02d}.jpg',
             )
-            for index in range(14)
+            for index in range(64)
         ])
 
-    def test_initial_archive_loads_six_records_with_bounded_queries(self):
+    def test_initial_archive_loads_thirty_records_with_bounded_queries(self):
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse('archive-photo'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context['page'].object_list), 6)
-        self.assertEqual(response.context['filtered_count'], 14)
+        self.assertEqual(len(response.context['page'].object_list), 30)
+        self.assertEqual(response.context['filtered_count'], 64)
         self.assertContains(response, 'Load More')
-        self.assertContains(response, 'htmx.min.js')
+        self.assertContains(response, 'htmx.org@1.9.12')
+        self.assertContains(response, 'data-copy-photo=', count=30)
+        html = response.content.decode()
+        self.assertLess(html.index('class="photo-share"'), html.index('class="photo-caption"'))
+        self.assertNotContains(response, 'photo-share__label')
         self.assertLessEqual(len(queries), 3)
 
     def test_htmx_load_more_returns_batch_fragment_in_two_queries(self):
@@ -584,7 +636,10 @@ class PhotoArchivePerformanceTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'public_partials/photo_archive_batch.html')
-        self.assertEqual(len(response.context['page'].object_list), 6)
+        self.assertEqual(len(response.context['page'].object_list), 30)
+        for item in response.context['page']:
+            path = reverse('archive-photo-detail', args=[item.pk])
+            self.assertContains(response, f'data-copy-photo="http://testserver{path}"', count=1)
         self.assertContains(response, 'photo-archive-load-more')
         self.assertContains(response, 'page=3')
         self.assertNotContains(response, '<main')
@@ -613,3 +668,70 @@ class PhotoArchivePerformanceTests(TestCase):
         self.assertTemplateUsed(response, 'archive_by_photo.html')
         self.assertContains(response, 'id="page-content"')
         self.assertContains(response, 'Loading photo archives...')
+
+    def test_only_copy_link_has_visible_text_in_the_share_row(self):
+        item = Photo_archive.objects.first()
+        response = self.client.get(reverse('archive-photo-detail', args=[item.pk]))
+        row = response.content.decode().split('<div class="photo-share"', 1)[1].split('</div>', 1)[0]
+        self.assertEqual(strip_tags('<div' + row + '</div>').strip(), 'Copy Link')
+        for platform in ('Facebook', 'X', 'LinkedIn', 'WhatsApp', 'Telegram'):
+            self.assertIn(f'aria-label="Share on {platform}"', row)
+
+    def test_photo_links_open_the_selected_photo_without_filters_or_page_parameters(self):
+        item = Photo_archive.objects.last()
+        path = reverse('archive-photo-detail', args=[item.pk])
+        url = f'https://testserver{path}'
+        encoded = quote(url, safe='')
+        response = self.client.get(path, {'source': 'shared'}, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['item'], item)
+        self.assertContains(response, item.description)
+        self.assertContains(response, f'property="og:url" content="{url}"')
+        self.assertContains(response, f'property="og:image" content="https://testserver{item.photo.url}"')
+        self.assertContains(response, 'property="og:image"', count=1)
+        self.assertContains(response, f'property="og:description" content="{item.description}"')
+        self.assertContains(response, f'name="twitter:description" content="{item.description}"')
+        self.assertContains(response, f'data-copy-photo="{url}"')
+        caption = quote(item.description, safe='')
+        for target in (
+            f'www.facebook.com/sharer/sharer.php?u={encoded}',
+            f'twitter.com/intent/tweet?url={encoded}&amp;text={caption}',
+            f'www.linkedin.com/sharing/share-offsite/?url={encoded}',
+            f'wa.me/?text={encoded}%0A{caption}',
+            f't.me/share/url?url={encoded}&amp;text={caption}',
+        ):
+            self.assertContains(response, f'href="https://{target}"')
+
+    def test_social_cards_use_a_cached_jpeg_and_preserve_the_original(self):
+        item = Photo_archive.objects.first()
+        path = reverse('archive-photo-detail', args=[item.pk])
+        with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=folder):
+            for image_format in ('webp', 'avif'):
+                with self.subTest(image_format=image_format):
+                    source = BytesIO()
+                    Image.new('RGB', (300, 600), 'white').save(source, format=image_format)
+                    item.photo.save(f'portrait.{image_format}', ContentFile(source.getvalue()))
+                    response = self.client.get(path, secure=True)
+                    preview = response.context['preview_url']
+                    self.assertContains(response, f'property="og:image" content="{preview}"')
+                    self.assertContains(response, f'name="twitter:image" content="{preview}"')
+                    self.assertContains(response, f'src="{item.photo.url}"')
+                    self.assertContains(response, 'property="og:image:type" content="image/jpeg"')
+                    self.assertEqual(self.client.get(path, secure=True).context['preview_url'], preview)
+                    with item.photo.storage.open(preview.removeprefix('https://testserver/media/')) as file:
+                        with Image.open(file) as image:
+                            self.assertEqual(image.format, 'JPEG')
+                            self.assertEqual(image.size, (1200, 630))
+
+    def test_graphic_photo_uses_warning_preview_and_requires_reveal(self):
+        item = Photo_archive.objects.first()
+        item.graphic = True
+        item.save(update_fields=['graphic'])
+        response = self.client.get(reverse('archive-photo-detail', args=[item.pk]))
+        self.assertContains(response, 'property="og:image" content="http://testserver/static/img/graphic_img.png"')
+        self.assertContains(response, '<details>')
+        self.assertContains(response, 'Graphic content')
+
+    def test_missing_photo_returns_404(self):
+        response = self.client.get(reverse('archive-photo-detail', args=[uuid4()]))
+        self.assertEqual(response.status_code, 404)

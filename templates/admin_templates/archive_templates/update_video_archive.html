@@ -79,8 +79,9 @@
 
               
               <div class="form-group">
-                <div class="col-md-11 col-sm-9  offset-md-5"><br>
+                <div class="col-12 d-flex flex-wrap justify-content-center pt-4">
                   <button type="submit" class="btn btn-success">Update</button>
+                  {% include 'admin_templates/delete_button.html' with delete_route='delete-video-archive' record_id=object.pk record_label=form.initial.location|default:'Video archive' only %}
                 </div>
               </div>
 

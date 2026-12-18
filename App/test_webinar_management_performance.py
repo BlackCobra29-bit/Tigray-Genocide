@@ -95,7 +95,7 @@ class WebinarManagementPerformanceTests(TestCase):
             reverse("webinar-discussion-management-data"),
         )
         self.assertContains(response, "<tbody></tbody>")
-        self.assertNotContains(response, 'id="webinar-delete-modal"')
+        self.assertContains(response, 'id="admin-delete-modal"')
         self.assertContains(response, "admin-feedback.js")
         self.assertContains(response, "Spinner-loading.gif")
         self.assertNotContains(response, "Panel discussion 00")

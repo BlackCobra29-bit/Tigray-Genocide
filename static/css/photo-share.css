@@ -1,0 +1,160 @@
+.archive-photo {
+  max-width: 960px;
+}
+
+.archive-photo img {
+  max-height: 66vh;
+  object-fit: contain;
+  background: #131313;
+}
+
+.photo-caption {
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.photo-share {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: 1rem;
+}
+
+.victim-share .photo-share {
+  margin-bottom: 0;
+}
+
+.photo-share :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo-share a,
+#glightbox-body .photo-share a {
+  flex: 0 1 2.375rem;
+  aspect-ratio: 1;
+  min-width: 1.5rem;
+  border-radius: 50%;
+  background: var(--button-bg);
+  color: white;
+  /* Older cached galleries can still include text alongside the icon. */
+  font-size: 0;
+  line-height: 0;
+  overflow: hidden;
+}
+
+.photo-share button,
+#glightbox-body .photo-share button {
+  gap: .32rem;
+  min-height: 2.125rem;
+  min-width: 6.35rem;
+  padding: .45rem .7rem;
+  border: 1px solid #8794a1;
+  border-radius: .375rem;
+  background: #fff;
+  color: #53616f;
+  font: 500 .875rem/1.15 var(--font-default);
+  white-space: nowrap;
+}
+
+.photo-share i {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.photo-share a i {
+  font-size: 1.25rem;
+}
+
+.photo-share__facebook { --button-bg: #4267b2; }
+.photo-share__x { --button-bg: #101418; }
+.photo-share__linkedin { --button-bg: #0077b5; }
+.photo-share__whatsapp { --button-bg: #13a957; }
+.photo-share__telegram { --button-bg: #229ed9; }
+
+.photo-share :is(a, button):hover {
+  filter: brightness(.9);
+}
+
+.photo-share :is(a, button):focus-visible {
+  outline: 2px solid #222;
+  outline-offset: 2px;
+}
+
+/* Keep the whole slide together when its caption exceeds the viewport. */
+#glightbox-body .gslide-inner-content {
+  max-height: 100vh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+#glightbox-body .ginner-container {
+  width: fit-content;
+  min-width: min(44rem, 100%);
+  height: auto;
+}
+
+#glightbox-body .gslide-description {
+  container-type: inline-size;
+  position: relative;
+  flex: none;
+  padding: 0;
+  background: #fff;
+  max-width: none !important;
+  max-height: none;
+  overflow: visible !important;
+}
+
+#glightbox-body .gslide:not(.zoomed) .gslide-image img {
+  max-height: 73vh !important;
+  object-fit: contain;
+}
+
+#glightbox-body .gdesc-inner {
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+#glightbox-body .gslide-desc {
+  color: var(--color-default);
+}
+
+#glightbox-body .photo-caption a {
+  color: #1161b1;
+}
+
+@media (max-width: 768px) {
+  #glightbox-body .gdesc-inner {
+    padding: .875rem;
+  }
+
+  #glightbox-body .gslide:not(.zoomed) .gslide-image img {
+    max-height: 52vh !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .photo-share {
+    gap: .375rem;
+  }
+
+  .photo-share a,
+  #glightbox-body .photo-share a {
+    flex-basis: 2.125rem;
+  }
+
+  .photo-share a i {
+    font-size: 1.125rem;
+  }
+
+  .photo-share button,
+  #glightbox-body .photo-share button {
+    padding-inline: .375rem;
+    min-width: 5.5rem;
+    font-size: .8125rem;
+  }
+}

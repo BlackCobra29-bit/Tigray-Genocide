@@ -97,7 +97,7 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
             reverse("photo-archive-management-data"),
         )
         self.assertContains(response, "<tbody></tbody>")
-        self.assertNotContains(response, 'id="photo-archive-delete-modal"')
+        self.assertContains(response, 'id="admin-delete-modal"')
         self.assertContains(response, "admin-feedback.js")
         self.assertContains(response, "Spinner-loading.gif")
         self.assertNotContains(response, "Photo archive description 00")
@@ -165,13 +165,21 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
             payload["data"][0][0],
         )
         self.assertIn(
+            'data-delete-photo-location="Photo archive location 00"',
+            payload["data"][0][0],
+        )
+        self.assertIn(
+            'data-delete-photo-url="/media/photo_archive/photo-0.jpg"',
+            payload["data"][0][0],
+        )
+        self.assertIn('data-delete-photo-graphic="true"', payload["data"][0][0])
+        self.assertIn('data-delete-photo-graphic="false"', payload["data"][1][0])
+        self.assertIn(
             "https://example.com/archive/0",
             payload["data"][0][4],
         )
 
         sql = " ".join(query["sql"] for query in queries).lower()
-        self.assertNotIn("`app_photo_archive`.`photo`", sql)
-        self.assertNotIn("`app_photo_archive`.`graphic`", sql)
         self.assertNotIn("`app_photo_archive`.`woreda_id`", sql)
         self.assertLessEqual(len(queries), 4)
 
@@ -235,6 +243,15 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
 
         self.assertEqual(cold_response.status_code, 200)
         self.assertEqual(warm_response.status_code, 200)
+        self.assertContains(
+            warm_response,
+            f'data-delete-photo-url="{photo_archive.photo.url}"',
+        )
+        self.assertContains(
+            warm_response,
+            f'data-delete-photo-location="{photo_archive.location}"',
+        )
+        self.assertContains(warm_response, 'data-delete-photo-graphic="true"')
         self.assertNotIn("/static/admin_static/datatable/", html)
         self.assertNotIn("/static/js/select.js", html)
         self.assertNotIn("/static/css/select.css", html)

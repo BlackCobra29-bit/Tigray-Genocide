@@ -38,6 +38,8 @@ def _base_photo_archive_queryset():
         "location",
         "date_of_event",
         "description",
+        "photo",
+        "graphic",
         "date_created",
     )
 
@@ -81,6 +83,7 @@ def _photo_archive_action(photo_archive):
         "&nbsp; "
         '<a href="#" class="photo-archive-delete-trigger admin-delete-trigger" '
         'data-delete-url="{}" data-delete-title="{}" data-delete-label="{}" '
+        'data-delete-photo-location="{}" data-delete-photo-url="{}" data-delete-photo-graphic="{}" '
         'data-toggle="tooltip" data-placement="top" '
         'title="Delete Item" aria-label="Delete {}">'
         '<i class="bi bi-trash"></i></a>',
@@ -88,6 +91,9 @@ def _photo_archive_action(photo_archive):
         reverse("delete-photo-archive", args=[photo_archive.id]),
         archive_label,
         archive_label,
+        photo_archive.location,
+        photo_archive.photo.url if photo_archive.photo else "",
+        "true" if photo_archive.graphic else "false",
         archive_label,
     )
 

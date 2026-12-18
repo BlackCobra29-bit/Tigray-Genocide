@@ -1,0 +1,27 @@
+<div class="modal" id="admin-delete-modal" tabindex="-1" role="alertdialog"
+     aria-labelledby="admin-delete-title" aria-describedby="admin-delete-warning" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="admin-delete-title">Delete record?</h5>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0" id="admin-delete-warning">
+          <span data-delete-warning>This will permanently delete</span> <strong data-delete-record-label></strong>.
+          <span data-delete-consequence>This action cannot be undone.</span>
+        </p>
+        <div class="mt-3" data-delete-photo-preview hidden>
+          <button type="button" class="btn btn-sm btn-outline-secondary mb-0" data-delete-photo-reveal hidden>
+            Show graphic photo
+          </button>
+          <div class="admin-delete-photo-frame" data-delete-photo-frame></div>
+          <p class="text-muted mb-0" role="status" data-delete-photo-status></p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">No</button>
+        <button type="button" class="btn btn-danger" data-confirm-delete>Yes</button>
+      </div>
+    </div>
+  </div>
+</div>

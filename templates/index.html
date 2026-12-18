@@ -11,6 +11,7 @@
 {% endblock %}
 
 {% block page_assets %}
+  {% include 'public_partials/photo_share_assets.html' %}
   <link href="{% static 'vendor/glightbox/css/glightbox.min.css' %}" rel="stylesheet">
   <span hidden data-public-script="{% static 'vendor/glightbox/js/glightbox.min.js' %}"></span>
   <span hidden data-public-script="{% static 'js/chart.js' %}"></span>
@@ -291,13 +292,7 @@
         {% optimized_image_url item.photo 800 600 as archive_photo_url %}
         <div class="col-xl-4 col-md-6 portfolio-item filter-app">
           <div class="portfolio-wrap">
-            <a href="{{ item.photo.url }}" hx-boost="false" data-gallery="portfolio-gallery-app" class="glightbox" data-title="{{ item.description }}">
-              {% if item.graphic == True %}
-                <img src="{% static 'img/graphic_img.png' %}" style="height: 200px; width: 100%;" class="img-fluid" alt="" loading="lazy" decoding="async">
-              {% else %}
-                <img src="{{ archive_photo_url }}" style="height: 239px; width: 100%;" class="img-fluid" alt="" loading="lazy" decoding="async">
-              {% endif %}
-            </a>
+            {% include 'public_partials/photo_archive_link.html' with thumbnail=archive_photo_url %}
             <div class="portfolio-info">
               <h4>
                 <span class="bi bi-geo-alt" id="calendar">

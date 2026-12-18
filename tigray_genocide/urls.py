@@ -86,7 +86,7 @@ from App.views import View_webinar_discussion
 
 # archive views
 
-from App.views import Archive_photo
+from App.views import Archive_photo, archive_photo_detail
 
 from App.views import Search_archive_photo
 
@@ -275,6 +275,8 @@ urlpatterns = [
     # archive url pattern
 
     path('Archive-photo/', Archive_photo, name = 'archive-photo'),
+
+    path('Archive-photo/<uuid:pk>/', archive_photo_detail, name='archive-photo-detail'),
 
     path('Search-archive-photo/', Search_archive_photo, name = 'search-archive-photo'),
 
