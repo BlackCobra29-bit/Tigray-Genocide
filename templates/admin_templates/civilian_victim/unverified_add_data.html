@@ -32,7 +32,7 @@
           <div class="x_content">
             <div class="row">
 
-              <form action="" data-parsley-validate method="POST" enctype="multipart/form-data" id="myForm" data-admin-ajax="true">
+              <form action="{% url 'add-unverified-civilian' %}" data-parsley-validate method="POST" enctype="multipart/form-data" id="myForm" data-admin-ajax="true">
                 {% csrf_token %}
 
               <div class="col-md-6 col-sm-12  form-group">
@@ -122,7 +122,7 @@ $(document).ready(function() {
     var form = this;
 
     $.ajax({
-      url: "{% url 'add-unverified-civilian' %}",
+      url: form.action,
       type: 'POST',
       data: new FormData(form),
       async: true,

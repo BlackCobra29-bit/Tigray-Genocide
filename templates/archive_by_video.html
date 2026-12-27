@@ -36,7 +36,7 @@
           {% for item in page %}
             <div class="col-xl-4 col-md-6 portfolio-item filter-app">
               <div class="portfolio-wrap">
-                <a href="/Watch-video/{{ item.id }}">
+                <a href="{% url 'watch-video' item.id %}">
                     
                  <iframe width="100%" height="200px" src="https://www.youtube.com/embed/{% with video_id=item.online_link|cut:"https://www.youtube.com/watch?v=" %}{{ video_id }}{% endwith %}" frameborder="0" allowfullscreen></iframe>
                   
@@ -94,8 +94,8 @@
   <div class="pagination justify-content-center">
       <span class="step-links">
         {% if page.has_previous %}
-            <a href="?page=1"><button class="btn btn-block btn-outline-dark btn-sm">&laquo; first</button></a>
-            <a href="?page={{ page.previous_page_number }}"><button class="btn btn-block btn-outline-dark btn-sm">previous</button></a>
+            <a href="{% url 'archive-video' %}?page=1"><button class="btn btn-block btn-outline-dark btn-sm">&laquo; first</button></a>
+            <a href="{% url 'archive-video' %}?page={{ page.previous_page_number }}"><button class="btn btn-block btn-outline-dark btn-sm">previous</button></a>
         {% endif %}
 
           <span class="current">
@@ -103,8 +103,8 @@
           </span>
 
         {% if page.has_next %}
-            <a href="?page={{ page.next_page_number }}"><button class="btn btn-block btn-outline-dark btn-sm">next</button></a>
-            <a href="?page={{ page.paginator.num_pages }}"><button class="btn btn-block btn-outline-dark btn-sm">last &raquo;</button></a>
+            <a href="{% url 'archive-video' %}?page={{ page.next_page_number }}"><button class="btn btn-block btn-outline-dark btn-sm">next</button></a>
+            <a href="{% url 'archive-video' %}?page={{ page.paginator.num_pages }}"><button class="btn btn-block btn-outline-dark btn-sm">last &raquo;</button></a>
         {% endif %}
       </span>
       </div>

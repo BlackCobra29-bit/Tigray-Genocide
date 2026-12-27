@@ -86,7 +86,7 @@
                 <div class="col-lg-5">
                     <div class="video-list-container">
                         {% for random in random_video %}
-                        <a href="/Watch-video/{{ random.id }}">
+                        <a href="{% url 'watch-video' random.id %}">
                             <div class="list">
                                 <iframe
                                     class="list-video"

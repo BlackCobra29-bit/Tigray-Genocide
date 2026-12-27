@@ -63,7 +63,7 @@
               <div class="d-flex">
                 <div class="comment-img"><img src="{% static 'img/default.png' %}" alt=""></div>
                 <div>
-                  <h5><a href="">{{ comment.name }}</a></h5>
+                  <h5>{{ comment.name }}</h5>
                   <time><i class="bi bi-clock text-green"></i> {{ comment.date_created|date:"d-M-Y" }}</time>
                   <p>
                     {{ comment.content }}
@@ -77,7 +77,7 @@
 
               <h4>Leave a Comment</h4>
               <p>Your email address will not be published. Required fields are marked * </p>
-              <form action="/Article-comment/{{ item.id }}" method="POST">
+              <form action="{% url 'article-comment' item.id %}" method="POST">
                 {% csrf_token %}
                 <div class="row">
                   <div class="col-md-6 form-group">
@@ -117,15 +117,15 @@
             <div class="sidebar-item categories">
               <h3 class="sidebar-title" style="font-size: 15px;"> Article Categories</h3>
               <ul class="mt-3">
-                <li><a href="/Article-category/general">General <span>({{ general_articles }})</span></a></li>
-                <li><a href="/Article-category/personal">Personal Accounts <span>
+                <li><a href="{% url 'article-category' 'general' %}">General <span>({{ general_articles }})</span></a></li>
+                <li><a href="{% url 'article-category' 'personal' %}">Personal Accounts <span>
                       {% if personal_acc %}
                       ({{ personal_acc }})
                       {% else %}
                       (0)
                       {% endif %}
                     </span></a></li>
-                <li><a href="/Article-category/endf">Tigrayan Members of the Ethiopian National Defense Force (ENDF)
+                <li><a href="{% url 'article-category' 'endf' %}">Tigrayan Members of the Ethiopian National Defense Force (ENDF)
                     <span>({{ endf_articles }})</span></a></li>
               </ul>
             </div><!-- End sidebar categories-->
@@ -141,7 +141,7 @@
                 <div class="post-item mt-3">
                   <img src="{{ random_article.thumbnail.url }}" style="height: 50px;" alt="" loading="lazy">
                   <div>
-                    <h4><a href="/View-article/{{ random_article.id }}" style="font-weight: normal; font-size: 13px;">
+                    <h4><a href="{% url 'view-article' random_article.id %}" style="font-weight: normal; font-size: 13px;">
                       {{ random_article.title }}</a></h4>
                     <time datetime="2020-01-01">{{ random_article.date_created|date:"d-M-Y" }}</time>
                   </div>

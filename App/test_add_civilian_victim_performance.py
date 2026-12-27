@@ -1,7 +1,6 @@
 import re
 from urllib.parse import urlsplit
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
@@ -64,7 +63,7 @@ class AddCivilianVictimPerformanceTests(TestCase):
         redirect_url = urlsplit(response["Location"])
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(redirect_url.path, settings.LOGIN_URL)
+        self.assertEqual(redirect_url.path, reverse("admin-login"))
         self.assertIn("authentication_required=", redirect_url.query)
         self.assertNotIn("Administrator-login-page", response["Location"])
 

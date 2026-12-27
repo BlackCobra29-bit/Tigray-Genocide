@@ -100,7 +100,7 @@
                         
                         <br><br>
 
-                    <form action="" id="sendForm" data-parsley-validate method="POST" enctype="multipart/form-data">
+                    <form action="{% url 'send-information' %}" id="sendForm" data-parsley-validate method="POST" enctype="multipart/form-data">
                       {% csrf_token %}
 
                       <p>
@@ -271,7 +271,7 @@
           var formData = new FormData(this);
           var xhr = new XMLHttpRequest();
 
-          xhr.open("POST", "/Send-information/");
+          xhr.open('POST', this.action);
           xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
           xhr.onload = function () {
             if (xhr.status === 200) {

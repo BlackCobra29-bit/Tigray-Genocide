@@ -4,10 +4,11 @@ from unittest.mock import patch
 from captcha.models import CaptchaStore
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
+from django.urls import reverse, reverse_lazy
 
 
 class AdminLoginPerformanceTests(TestCase):
-    login_url = "/Adminstrator-login-page/"
+    login_url = reverse_lazy("admin-login")
 
     @staticmethod
     def valid_captcha():
@@ -71,7 +72,7 @@ class AdminLoginPerformanceTests(TestCase):
 
         self.assertRedirects(
             response,
-            "/Admin-dashboard/",
+            reverse("admin-dashboard"),
             fetch_redirect_response=False,
         )
         self.assertEqual(
@@ -85,7 +86,7 @@ class AdminLoginPerformanceTests(TestCase):
             password="secure-password",
         )
         browser = Client(enforce_csrf_checks=True)
-        login_url = f"{self.login_url}?authentication_required=/Admin-dashboard/"
+        login_url = f"{self.login_url}?authentication_required={reverse('admin-dashboard')}"
         form = browser.get(login_url)
         self.assertEqual(form.status_code, 200)
         self.assertIn("no-store", form["Cache-Control"])
@@ -118,7 +119,7 @@ class AdminLoginPerformanceTests(TestCase):
             },
         )
 
-        self.assertRedirects(retry, "/Admin-dashboard/", fetch_redirect_response=False)
+        self.assertRedirects(retry, reverse("admin-dashboard"), fetch_redirect_response=False)
         self.assertEqual(browser.session.get("_auth_user_id"), str(user.pk))
 
     def test_authenticated_request_does_not_create_an_unused_captcha(self):
@@ -133,7 +134,7 @@ class AdminLoginPerformanceTests(TestCase):
 
         self.assertRedirects(
             response,
-            "/Admin-dashboard/",
+            reverse("admin-dashboard"),
             fetch_redirect_response=False,
         )
         self.assertEqual(CaptchaStore.objects.count(), captcha_count)

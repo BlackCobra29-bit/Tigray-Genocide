@@ -195,7 +195,7 @@
           <div class="col-xl-2 col-md-6 portfolio-item filter-app col-md-55" id="col-md-55">
             <div style="box-shadow: none;"> 
               <a style="font-size: 12px; font-family: interstate,sans-serif; font-weight: bold;text-decoration: none;
-              font-weight: 700; color: #003b63; display: block; text-align: center; margin-top: 20px;" href="/View-victim-info/{{ victim.id }}" title="More Details">
+              font-weight: 700; color: #003b63; display: block; text-align: center; margin-top: 20px;" href="{% url 'view-victim-info' victim.id %}" title="More Details">
                 
                 <div id="borderimg2">
                     <img src="{{ victim_image_url }}" class="img-fluid" style="border-radius: 0px; height: 170px; width: auto; display: block; margin-left: auto; margin-right: auto; transition: none;" id="civilian_victim" alt="Civilian Victim" loading="lazy" decoding="async">
@@ -243,7 +243,7 @@
             </div>
 
             <h2 class="title">
-              <a href="/View-article/{{ article.id }}">{{ article.title }}</a>
+              <a href="{% url 'view-article' article.id %}">{{ article.title }}</a>
             </h2>
 
             <div class="d-flex align-items-center">
@@ -268,7 +268,7 @@
   </section>
   <!-- End Recent Blog Posts Section -->
   <div class="text-center">
-    <a href="{% url 'archive-photo' %}"><button id="see-more-btn"><span class="fa fa-arrow-alt-circle-right"></span> See More</button></a>
+    <a href="{% url 'app-articles-page' %}"><button id="see-more-btn"><span class="fa fa-arrow-alt-circle-right"></span> See More</button></a>
   </div>
   {% endif %}
 
@@ -349,7 +349,7 @@
             {% for item in video_archives %}
             <div class="col-xl-4 col-md-6 portfolio-item filter-app">
               <div class="portfolio-wrap">
-                <a href="/Watch-video/{{ item.id }}">
+                <a href="{% url 'watch-video' item.id %}">
                  <iframe width="100%" height="200px" src="https://www.youtube.com/embed/{% with video_id=item.online_link|cut:"https://www.youtube.com/watch?v=" %}{{ video_id }}{% endwith %}" title="Archived video" loading="lazy" frameborder="0" allowfullscreen></iframe>
                   <!-- end of hidden image -->
                 </a> 

@@ -36,7 +36,7 @@
                 <code>*</code> Optional fields can be empty
               </p>
 
-              <form action="" data-parsley-validate method="POST">
+              <form action="{% url 'update-video-archive' object.pk %}" data-parsley-validate method="POST">
                 {% csrf_token %}
                 {{ form.non_field_errors }}
 

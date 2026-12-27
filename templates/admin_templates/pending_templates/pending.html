@@ -69,7 +69,7 @@
                                 {% for victim in pending_civilian_victims %}
                                 <tr>
                                   <td>
-                                    <a href="/Approve-civilian-victim-information/{{ victim.id }}" data-toggle="tooltip" data-placement="top" title="Approve Item"><i class="bi bi-check-circle-fill"></i></a>
+                                    <a href="{% url 'approve-civilian-victim' victim.id %}" data-toggle="tooltip" data-placement="top" title="Approve Item"><i class="bi bi-check-circle-fill"></i></a>
                                     &nbsp;
                                     <a
                                       href="{% url 'delete-civilian-victim' victim.id %}"
@@ -131,7 +131,7 @@
                             {% for item in pending_analysis_articles %}
                             <tr>
                               <td>
-                                <a href="/Approve-analysis-articles/{{ item.id }}" data-toggle="tooltip" data-placement="top" title="Approve Item"><i class="bi bi-check-circle-fill"></i></a>
+                                <a href="{% url 'approve-analysis-articles' item.id %}" data-toggle="tooltip" data-placement="top" title="Approve Item"><i class="bi bi-check-circle-fill"></i></a>
                                 &nbsp;
                                 <a
                                   href="{% url 'delete-analysis-article' item.id %}"

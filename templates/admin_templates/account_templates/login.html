@@ -32,7 +32,7 @@
                     <p role="alert">Your browser did not send the login security cookie. Allow cookies for this site and try the fresh form below.</p>
                     {% endif %}
 
-                    <form action="" method="POST">
+                    <form action="{% url 'admin-login' %}" method="POST">
                         {% csrf_token %}
                         <div>
                             <input type="text" id="login_username" name="login_username" class="form-control"

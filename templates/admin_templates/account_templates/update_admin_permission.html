@@ -36,7 +36,7 @@
                                 aria-labelledby="profile-tab">
                                 <div class="row">
 
-                                    <form action="" method="POST" enctype="multipart/form-data">
+                                    <form action="{% url 'update-admin-permissions' object.user_id %}" method="POST" enctype="multipart/form-data">
                                     {% csrf_token %}
                                     <div class="col-md-12 col-sm-12  form-group">
                                         {{ form.civilian_role }} Civilian Victims

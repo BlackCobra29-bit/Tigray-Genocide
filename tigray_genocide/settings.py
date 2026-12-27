@@ -142,8 +142,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # settings.py
 
-LOGIN_URL = '/Adminstrator-login-page/'
-LOGIN_REDIRECT_URL = '/Admin-dashboard/'
+LOGIN_URL = 'admin-login'
+LOGIN_REDIRECT_URL = 'admin-dashboard'
 CSRF_FAILURE_VIEW = 'App.views.admin_login_csrf_failure'
 
 EMAIL_BACKEND = 'App.email_backend.DatabasePasswordEmailBackend'

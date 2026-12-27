@@ -17,7 +17,7 @@
       <div class="pagination justify-content-center justify-content-md-end">
         {% if page_obj.has_previous %}
         <a
-          href="?page=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
+          href="{% url 'civilian_victims_by_name' %}?page=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
           class="paginate_button page-item page-nav-control"
           hx-boost="false"
           hx-get="{% url 'civilian_victims_by_name' %}?page=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
@@ -27,7 +27,7 @@
           hx-push-url="true"
         >&laquo;</a>
         <a
-          href="?page={{ page_obj.previous_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
+          href="{% url 'civilian_victims_by_name' %}?page={{ page_obj.previous_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
           class="paginate_button page-item page-nav-control"
           hx-boost="false"
           hx-get="{% url 'civilian_victims_by_name' %}?page={{ page_obj.previous_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
@@ -48,7 +48,7 @@
           <span class="paginate_button page-item current" aria-current="page">{{ page_number }}</span>
           {% else %}
           <a
-            href="?page={{ page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
+            href="{% url 'civilian_victims_by_name' %}?page={{ page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
             class="paginate_button page-item"
             hx-boost="false"
             hx-get="{% url 'civilian_victims_by_name' %}?page={{ page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
@@ -62,7 +62,7 @@
 
         {% if page_obj.has_next %}
         <a
-          href="?page={{ page_obj.next_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
+          href="{% url 'civilian_victims_by_name' %}?page={{ page_obj.next_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
           class="paginate_button page-item page-nav-control"
           hx-boost="false"
           hx-get="{% url 'civilian_victims_by_name' %}?page={{ page_obj.next_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
@@ -72,7 +72,7 @@
           hx-push-url="true"
         >&rsaquo;</a>
         <a
-          href="?page={{ page_obj.paginator.num_pages }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
+          href="{% url 'civilian_victims_by_name' %}?page={{ page_obj.paginator.num_pages }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"
           class="paginate_button page-item page-nav-control"
           hx-boost="false"
           hx-get="{% url 'civilian_victims_by_name' %}?page={{ page_obj.paginator.num_pages }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}{% if filters.gender %}&gender={{ filters.gender|urlencode }}{% endif %}{% if filters.sort %}&sort={{ filters.sort|urlencode }}{% endif %}"

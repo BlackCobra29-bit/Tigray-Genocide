@@ -17,7 +17,7 @@
     <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/logo-icon.png' %}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:url" content="https://tigraygenocide.com/" />
+    <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{% url 'app-index' %}" />
     <meta property="og:type" content="website" />
     {% endblock %}
 
@@ -75,7 +75,6 @@
                     </li>
                     <li><a href="{% url 'about-us' %}" data-nav-key="about"><span class="nav-link-label"><span class="bi bi-person-circle"></span><span>About Us</span></span></a></li>
                     <li><a href="{% url 'contact-us' %}" data-nav-key="contact"><span class="nav-link-label"><span class="bi bi-phone-fill"></span><span>Contact Us</span></span></a></li>
-                    <!-- <li><a href="blog.html"><span class="bi bi-currency-dollar"></span>&nbspDonate</a></li> -->
                 </ul>
 
             </nav>
@@ -87,7 +86,7 @@
     <!-- End Header -->
 
     <div id="page-content">
-        <div id="page-shell" hx-boost="true" hx-target="#page-shell" hx-select="#page-shell" hx-swap="outerHTML transition:true" hx-push-url="true" hx-indicator="#page-shell-indicator">
+        <div id="page-shell" data-route-name="{{ request.resolver_match.url_name }}" hx-boost="true" hx-target="#page-shell" hx-select="#page-shell" hx-swap="outerHTML transition:true" hx-push-url="true" hx-indicator="#page-shell-indicator">
             <div id="page-assets">
                 {% block page_assets %}{% endblock %}
             </div>
@@ -385,71 +384,28 @@
             }
         }
 
-        function normalizePathname(pathname) {
-            if (!pathname || pathname === '/') {
-                return '/';
-            }
-
-            return pathname.replace(/\/+$/, '');
-        }
-
         function syncNavbarActiveState() {
-            var navbar = document.getElementById('navbar');
-            if (!navbar) {
-                return;
-            }
-
-            var currentPath = normalizePathname(window.location.pathname);
-            var navMatches = {
-                home: ['/'],
+            // HTMX replaces the page shell but keeps the navigation bar.
+            var route = document.getElementById('page-shell')?.dataset.routeName;
+            var sections = {
+                home: ['app-index'],
                 civilian: [
-                    '/Civilian-victims-by-name',
-                    '/View-victim-info',
-                    '/Civilina-victims-photo',
-                    '/search-civilian-victim',
-                    '/Civilina-victims-location',
-                    '/Civilina-victims-location-information',
-                    '/Unverified-Civilina-victims',
-                    '/Send-information'
+                    'civilian_victims_by_name', 'view-victim-info', 'civilian-victim-photo-page',
+                    'search-civilian-victim', 'civilian-victim-map-page', 'civilian-victim-map-info-page',
+                    'unverified-civilian-victim', 'send-information'
                 ],
                 analysis: [
-                    '/Articles-page',
-                    '/Article-category',
-                    '/View-article',
-                    '/Article-comment',
-                    '/Searched-articles',
-                    '/Webinar-discussion-page',
-                    '/View-panel-discussion'
+                    'app-articles-page', 'article-category', 'view-article', 'article-comment',
+                    'search-articles-page', 'webinar-discussion-page', 'view-webinar-discussion'
                 ],
-                archives: [
-                    '/Archive-photo',
-                    '/Search-archive-photo',
-                    '/Archive-video',
-                    '/Watch-video',
-                    '/Send-archive'
-                ],
-                about: ['/About-us'],
-                contact: ['/Contact-us']
+                archives: ['archive-photo', 'archive-photo-detail', 'search-archive-photo',
+                           'archive-video', 'watch-video', 'send-archive'],
+                about: ['about-us'],
+                contact: ['contact-us']
             };
 
-            navbar.querySelectorAll('a[data-nav-key]').forEach(function (link) {
-                link.classList.remove('active');
-            });
-
-            Object.keys(navMatches).forEach(function (key) {
-                var isActive = navMatches[key].some(function (prefix) {
-                    var normalizedPrefix = normalizePathname(prefix);
-
-                    if (normalizedPrefix === '/') {
-                        return currentPath === '/';
-                    }
-
-                    return currentPath === normalizedPrefix || currentPath.indexOf(normalizedPrefix + '/') === 0;
-                });
-
-                if (isActive) {
-                    navbar.querySelector('a[data-nav-key="' + key + '"]')?.classList.add('active');
-                }
+            document.querySelectorAll('#navbar a[data-nav-key]').forEach(function (link) {
+                link.classList.toggle('active', sections[link.dataset.navKey].includes(route));
             });
         }
 
@@ -532,17 +488,10 @@
         });
 
         $(document).on('change.victimLocation', '[data-victim-location-filter]', function () {
-            var civilianWoreda = this.value;
-            if (!civilianWoreda) {
-                return;
+            var url = this.selectedOptions[0]?.dataset.url;
+            if (url) {
+                window.location.assign(url);
             }
-
-            var slug = civilianWoreda
-                .replace(/\s+/g, '-')
-                .replace(/[^\w-]+/g, '')
-                .toLowerCase();
-
-            window.location.href = '/Civilina-victims-location-information/' + slug;
         });
 
         document.body.addEventListener('click', function (event) {

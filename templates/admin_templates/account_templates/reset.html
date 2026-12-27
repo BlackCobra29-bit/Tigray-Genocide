@@ -56,7 +56,7 @@
                         {% endfor %}
                     </div>
 
-                    <form action="" method="POST" data-parsley-validate>
+                    <form action="{% url 'password_reset_confirm' request.resolver_match.kwargs.uidb64 request.resolver_match.kwargs.token %}" method="POST" data-parsley-validate>
                         {% csrf_token %}
                         {{ form.as_p }}
 

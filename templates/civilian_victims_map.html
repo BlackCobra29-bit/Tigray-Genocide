@@ -23,14 +23,14 @@
      <!-- ======= Civilian Victims Photo Section ======= -->
   <section id="portfolio" class="portfolio sections-bg">
     <div class="container">
-      <form class="victim-filters row justify-content-center mb-4" method="POST" id="myForm">
+      <form action="{% url 'civilian-victim-map-page' %}" class="victim-filters row justify-content-center mb-4" method="POST" id="myForm">
         {% csrf_token %}
         <div class="col-md-8 col-lg-4">
           <label class="form-label small fw-semibold" for="selectWoreda">Woreda</label>
           <select class="form-select selectpicker" data-width="100%" data-victim-location-filter name="woreda" id="selectWoreda" required>
             <option value="" selected disabled>Select a woreda</option>
             {% for woreda in woreda_list %}
-            <option value="{{ woreda.woreda_name }}">{{ woreda.woreda_name }}</option>
+            <option data-url="{% url 'civilian-victim-map-info-page' woreda.woreda_name|slugify %}" value="{{ woreda.woreda_name }}">{{ woreda.woreda_name }}</option>
             {% endfor %}
           </select>
         </div>

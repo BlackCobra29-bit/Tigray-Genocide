@@ -1,5 +1,6 @@
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase
+from django.urls import reverse
 
 from tigray_genocide.cache_headers import (
     MEDIA_CACHE_SECONDS,
@@ -80,6 +81,6 @@ class MediaCacheHeaderTests(SimpleTestCase):
         self.assertEqual(response["Cache-Control"], "private, no-store")
 
     def test_non_media_response_is_not_modified(self):
-        response = self.get_response("/Articles-page/")
+        response = self.get_response(reverse("app-articles-page"))
 
         self.assertNotIn("Cache-Control", response)

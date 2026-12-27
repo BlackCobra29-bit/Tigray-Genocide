@@ -21,7 +21,7 @@ different sources : Total number of victims = {{ total_civilians|intcomma }}
       <span class="table-pagination-status">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
       <div class="pagination justify-content-center justify-content-md-end">
         {% if page_obj.has_previous %}
-        <a href="?page=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
+        <a href="{% url 'unverified-civilian-victim' %}?page=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
            class="paginate_button page-item page-nav-control"
            hx-boost="false"
            hx-get="{% url 'unverified-civilian-victim' %}?page=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
@@ -29,7 +29,7 @@ different sources : Total number of victims = {{ total_civilians|intcomma }}
            hx-target="#unverified-results"
            hx-swap="innerHTML"
            hx-push-url="true">&laquo;</a>
-        <a href="?page={{ page_obj.previous_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
+        <a href="{% url 'unverified-civilian-victim' %}?page={{ page_obj.previous_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
            class="paginate_button page-item page-nav-control"
            hx-boost="false"
            hx-get="{% url 'unverified-civilian-victim' %}?page={{ page_obj.previous_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
@@ -48,7 +48,7 @@ different sources : Total number of victims = {{ total_civilians|intcomma }}
           {% elif page_number == page_obj.number %}
           <span class="paginate_button page-item current" aria-current="page">{{ page_number }}</span>
           {% else %}
-          <a href="?page={{ page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
+          <a href="{% url 'unverified-civilian-victim' %}?page={{ page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
              class="paginate_button page-item"
              hx-boost="false"
              hx-get="{% url 'unverified-civilian-victim' %}?page={{ page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
@@ -60,7 +60,7 @@ different sources : Total number of victims = {{ total_civilians|intcomma }}
         {% endfor %}
 
         {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
+        <a href="{% url 'unverified-civilian-victim' %}?page={{ page_obj.next_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
            class="paginate_button page-item page-nav-control"
            hx-boost="false"
            hx-get="{% url 'unverified-civilian-victim' %}?page={{ page_obj.next_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
@@ -68,7 +68,7 @@ different sources : Total number of victims = {{ total_civilians|intcomma }}
            hx-target="#unverified-results"
            hx-swap="innerHTML"
            hx-push-url="true">&rsaquo;</a>
-        <a href="?page={{ page_obj.paginator.num_pages }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
+        <a href="{% url 'unverified-civilian-victim' %}?page={{ page_obj.paginator.num_pages }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"
            class="paginate_button page-item page-nav-control"
            hx-boost="false"
            hx-get="{% url 'unverified-civilian-victim' %}?page={{ page_obj.paginator.num_pages }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.perpetrator %}&perpetrator={{ filters.perpetrator|urlencode }}{% endif %}{% if filters.woreda %}&woreda={{ filters.woreda|urlencode }}{% endif %}"

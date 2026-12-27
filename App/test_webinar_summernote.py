@@ -59,11 +59,11 @@ class WebinarSummernoteTests(TestCase):
         self.assertEqual(edit_response.status_code, 200)
         self.assertContains(
             add_response,
-            "/summernote/editor/id_webinar_content/",
+            reverse("django_summernote-editor", args=["id_webinar_content"]),
         )
         self.assertContains(
             edit_response,
-            "/summernote/editor/id_webinar_content/",
+            reverse("django_summernote-editor", args=["id_webinar_content"]),
         )
 
     def test_add_page_loads_only_the_assets_used_by_the_form(self):
@@ -83,7 +83,7 @@ class WebinarSummernoteTests(TestCase):
         self.assertEqual(html.count("parsley.min.js"), 1)
         self.assertContains(
             response,
-            "/summernote/editor/id_webinar_content/",
+            reverse("django_summernote-editor", args=["id_webinar_content"]),
         )
         self.assertLessEqual(len(asset_urls), 20)
 
@@ -116,7 +116,7 @@ class WebinarSummernoteTests(TestCase):
         self.assertEqual(html.count("parsley.min.js"), 1)
         self.assertContains(
             response,
-            "/summernote/editor/id_webinar_content/",
+            reverse("django_summernote-editor", args=["id_webinar_content"]),
         )
         self.assertLessEqual(len(asset_urls), 20)
 

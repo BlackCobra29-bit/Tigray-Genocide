@@ -108,7 +108,7 @@
                                     
                     <br>
 
-                    <form method="POST" id="sendForm" data-parsley-validate enctype="multipart/form-data">
+                    <form action="{% url 'send-archive' %}" method="POST" id="sendForm" data-parsley-validate enctype="multipart/form-data">
                       {% csrf_token %}
 
                       <div class="separator"></div>
@@ -236,7 +236,7 @@
           var formData = new FormData(this);
           var xhr = new XMLHttpRequest();
 
-          xhr.open("POST", "/Send-archive/");
+          xhr.open('POST', this.action);
           xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
           xhr.onload = function () {
             if (xhr.status === 200) {

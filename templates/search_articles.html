@@ -35,7 +35,7 @@
                         </div>
 
                         <h2 class="title">
-                            <a href="/View-article/{{ article.id }}">{{ article.title }}</a>
+                            <a href="{% url 'view-article' article.id %}">{{ article.title }}</a>
                         </h2>
 
                         <div class="d-flex align-items-center">

@@ -313,10 +313,10 @@ $(document).ready(function() {
                     italics: true,
                     bold: true,
                     angle: 325,
-                    link: 'http://www.tigraygenocide.com'
+                    link: new URL("{% url 'app-index' %}", window.location.origin).href
                 };
                 var footerText = {
-                    link: 'https://tigraygenocide.com',
+                    link: new URL("{% url 'app-index' %}", window.location.origin).href,
                     color: 'cornflowerblue',
                     fontSize: 14
                 };

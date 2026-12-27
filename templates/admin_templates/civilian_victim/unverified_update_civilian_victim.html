@@ -32,7 +32,7 @@
           <div class="x_content">
             <div class="row">
 
-              <form action="" data-parsley-validate method="POST" enctype="multipart/form-data" id="myForm">
+              <form action="{% url 'update-unverified-civilian-victim' object.pk %}" data-parsley-validate method="POST" enctype="multipart/form-data" id="myForm">
                 {% csrf_token %}
 
               <div class="col-md-6 col-sm-12  form-group">

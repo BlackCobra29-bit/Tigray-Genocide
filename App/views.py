@@ -300,10 +300,12 @@ def get_photo_archive_queryset():
 
 def build_victim_map(selected_woreda=None):
     woreda_list = get_public_woredas()
-    map_cache_key = (
-        f'public_victim_map_html:v2:{get_victim_map_cache_version()}:'
-        f'{slugify(selected_woreda) if selected_woreda else "all"}'
+    # Cached marker HTML contains links, so include the current URL structure.
+    location_key = reverse(
+        'civilian-victim-map-info-page',
+        args=[slugify(selected_woreda) if selected_woreda else 'all'],
     )
+    map_cache_key = f'public_victim_map_html:{get_victim_map_cache_version()}:{location_key}'
     cached_map = cache.get(map_cache_key)
     if cached_map is not None:
         return cached_map, woreda_list
@@ -343,8 +345,9 @@ def build_victim_map(selected_woreda=None):
         if not victim_total:
             continue
 
+        location_url = reverse('civilian-victim-map-info-page', args=[slugify(woreda.woreda_name)])
         popup_content = (
-            f'<b><a title="Get full information" href="/Civilina-victims-location-information/{slugify(woreda.woreda_name)}" '
+            f'<b><a title="Get full information" href="{location_url}" '
             f'target="_top">{woreda.woreda_name} Woreda</a></b><br>Civilian Victims: {victim_total}'
         )
         popup = folium.Popup(folium.Html(popup_content, script=True), max_width=300)
@@ -811,20 +814,16 @@ def View_article(request, id):
     return render(request, 'view_article.html', context)
 
 
+@require_POST
 def Article_comment(request, article_id):
-
-    if request.method == 'POST':
-
-        article_object = Analysis_articles.objects.get(
-            id=article_id, approval=True, draft=False)
-        Article_comments.objects.create(article=article_object, name=request.POST.get('name'), email=request.POST.get('email'),
-                                        content=request.POST.get('comment'))
-
-        print('Comment added successfully')
-
-        return redirect(f'/View-article/{article_id}')
-
-    return None
+    article = get_object_or_404(Analysis_articles, id=article_id, approval=True, draft=False)
+    Article_comments.objects.create(
+        article=article,
+        name=request.POST.get('name'),
+        email=request.POST.get('email'),
+        content=request.POST.get('comment'),
+    )
+    return redirect('view-article', id=article_id)
 
 
 def Articles_page(request):
@@ -942,7 +941,7 @@ def archive_photo_detail(request, pk):
         preview = get_optimized_image_url(item.photo, 1200, 630, social_preview=True)
     return render(request, 'archive_photo_detail.html', {
         'item': item,
-        'share_url': request.build_absolute_uri(request.path),
+        'share_url': request.build_absolute_uri(reverse('archive-photo-detail', args=[item.pk])),
         'preview_url': request.build_absolute_uri(preview),
         'preview_is_jpeg': not item.graphic and preview != item.photo.url,
     })
@@ -1222,10 +1221,10 @@ def Admin_logout(request):
 
     logout(request)
 
-    return redirect('/Adminstrator-login-page')
+    return redirect('admin-login')
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def admin_dashboard(request):
     administrator = Administrator.objects.get(user=request.user)
     request.user._state.fields_cache["administrator"] = administrator
@@ -1235,7 +1234,7 @@ def admin_dashboard(request):
     }
     return render(request, 'admin_templates/index.html', context)
 
-@login_required(login_url=settings.LOGIN_URL, redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def add_civilian_victim(request):
     success_message = ""
 
@@ -1291,7 +1290,7 @@ def add_civilian_victim(request):
 
     return render(request, 'admin_templates/civilian_victim/add_civilian_victim.html', context)
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def civilian_data_management(request):
     administrator = Administrator.objects.get(user=request.user)
     request.user._state.fields_cache["administrator"] = administrator
@@ -1303,7 +1302,7 @@ def civilian_data_management(request):
     return render(request, 'admin_templates/civilian_victim/civilian_data_management.html', context)
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_GET
 def civilian_data_management_data(request):
     administrator = Administrator.objects.get(user=request.user)
@@ -1316,7 +1315,7 @@ def civilian_data_management_data(request):
     return JsonResponse(build_civilian_management_payload(request))
 
 
-@login_required(login_url=settings.LOGIN_URL, redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_GET
 def civilian_data_management_export(request, export_format):
     if not request.user.is_superuser:
@@ -1333,7 +1332,7 @@ def civilian_data_management_export(request, export_format):
     )
 
 
-@login_required(login_url=settings.LOGIN_URL, redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_GET
 def civilian_data_management_export_data(request):
     if not request.user.is_superuser:
@@ -1400,10 +1399,7 @@ def _admin_delete_response(request, message, management_route, *, can_return_to_
     return JsonResponse(payload)
 
 
-@login_required(
-    login_url=settings.LOGIN_URL,
-    redirect_field_name='authentication_required',
-)
+@login_required(redirect_field_name='authentication_required')
 @require_POST
 def delete_civilian_victim_item(request, pk):
     if not request.user.is_superuser:
@@ -1423,7 +1419,7 @@ def delete_civilian_victim_item(request, pk):
         can_return_to_pending=True,
     )
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Add_unverified_civilian(request):
     success_message = ''
 
@@ -1462,7 +1458,7 @@ def Add_unverified_civilian(request):
 
     return render(request, 'admin_templates/civilian_victim/unverified_add_data.html', context)
     
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Unverified_civilian_data_management(request):
     administrator = Administrator.objects.get(user=request.user)
     request.user._state.fields_cache["administrator"] = administrator
@@ -1475,7 +1471,7 @@ def Unverified_civilian_data_management(request):
     return render(request, 'admin_templates/civilian_victim/unverified_civilian_data_management.html', context)
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_GET
 def unverified_civilian_data_management_data(request):
     if not request.user.is_superuser:
@@ -1486,7 +1482,7 @@ def unverified_civilian_data_management_data(request):
     return JsonResponse(build_unverified_management_payload(request))
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_GET
 def unverified_civilian_data_management_export_data(request):
     if not request.user.is_superuser:
@@ -1535,10 +1531,7 @@ class Update_unverified_Civilian_Victim(
 
         return reverse('unverified-civilian-data-management')
 
-@login_required(
-    login_url=settings.LOGIN_URL,
-    redirect_field_name='authentication_required',
-)
+@login_required(redirect_field_name='authentication_required')
 @require_POST
 def delete_unverified_civilian_victim(request, pk):
     if not request.user.is_superuser:
@@ -1558,13 +1551,13 @@ def delete_unverified_civilian_victim(request, pk):
     )
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Write_article(request):
     return _save_analysis_article(request, draft=False)
 
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Draft_article(request):
     return _save_analysis_article(request, draft=True)
 
@@ -1641,7 +1634,7 @@ def _save_analysis_article(request, draft):
     )
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Analysis_articles_management(request):
     administrator = Administrator.objects.get(user=request.user)
     request.user._state.fields_cache['administrator'] = administrator
@@ -1654,7 +1647,7 @@ def Analysis_articles_management(request):
     return render(request, 'admin_templates/analysis_article/article_data_management.html', context)
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_GET
 def analysis_article_management_data(request):
     if (
@@ -1673,7 +1666,7 @@ def analysis_article_management_data(request):
 
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Draft_articles_management(request):
     return redirect('analysis-article-management')
 
@@ -1748,10 +1741,7 @@ class Update_Article_Analysis(
         return super().form_valid(form)
 
 
-@login_required(
-    login_url=settings.LOGIN_URL,
-    redirect_field_name='authentication_required',
-)
+@login_required(redirect_field_name='authentication_required')
 @require_POST
 def delete_analysis_article(request, pk):
     if (
@@ -1786,7 +1776,7 @@ def delete_analysis_article(request, pk):
         can_return_to_pending=True,
     )
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Add_webinar_discussion(request):
     template_name = 'admin_templates/analysis_article/add_webinar_discussion.html'
 
@@ -1815,7 +1805,7 @@ def Add_webinar_discussion(request):
 
     return render(request, template_name, context)
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Webinar_discussion_management(request):
     template_name = 'admin_templates/analysis_article/webinar_data_management.html'
 
@@ -1836,7 +1826,7 @@ def Webinar_discussion_management(request):
     return render(request, template_name, context)
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_GET
 def webinar_discussion_management_data(request):
     if not request.user.is_superuser:
@@ -1888,7 +1878,7 @@ class Update_webinar_discussion(
         return reverse('webinar-discussion-management')
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_POST
 def delete_webinar_discussion(request, pk):
     if not request.user.is_superuser:
@@ -1908,7 +1898,7 @@ def delete_webinar_discussion(request, pk):
         request, f'{webinar_title} was deleted successfully.', 'webinar-discussion-management',
     )
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Archive_create_photo(request):
     template_name = 'admin_templates/archive_templates/add_photo_archive.html'
 
@@ -1940,7 +1930,7 @@ def Archive_create_photo(request):
 
     return render(request, template_name, context)
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Archive_manage_photo(request):
     template_name = 'admin_templates/archive_templates/photo_archive_management.html'
 
@@ -1961,7 +1951,7 @@ def Archive_manage_photo(request):
     return render(request, template_name, context)
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_GET
 def photo_archive_management_data(request):
     if not request.user.is_superuser:
@@ -2017,7 +2007,7 @@ class Update_photo_archive(
         return reverse('manage-photo-archive')
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_POST
 def delete_photo_archive(request, pk):
     if not request.user.is_superuser:
@@ -2037,7 +2027,7 @@ def delete_photo_archive(request, pk):
         request, f'{archive_label} was deleted successfully.', 'manage-photo-archive',
     )
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Archive_create_video(request):
     template_name = 'admin_templates/archive_templates/add_video_archive.html'
 
@@ -2070,7 +2060,7 @@ def Archive_create_video(request):
     return render(request, template_name, context)
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Archive_manage_video(request):
     template_name = 'admin_templates/archive_templates/video_archive_management.html'
 
@@ -2091,7 +2081,7 @@ def Archive_manage_video(request):
     return render(request, template_name, context)
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_GET
 def video_archive_management_data(request):
     if not request.user.is_superuser:
@@ -2146,7 +2136,7 @@ class Update_video_archive(
         return reverse('manage-video-archive')
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 @require_POST
 def delete_video_archive(request, pk):
     if not request.user.is_superuser:
@@ -2166,7 +2156,7 @@ def delete_video_archive(request, pk):
         request, f'{archive_label} was deleted successfully.', 'manage-video-archive',
     )
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Create_admin_account(request):
 
     # get available pending posts
@@ -2287,7 +2277,7 @@ def Create_admin_account(request):
                                 <p>👉 You can change your username and password once you log in with this one.</p>
                                 <br>
                                 <div style="text-align: center">
-                                    <a href="www.tigraygenocide.com/Adminstrator-login-page/">
+                                    <a href="{}">
                                         <button style="font: inherit;
         background-color: #FF7A59;
         border: none;
@@ -2325,7 +2315,7 @@ def Create_admin_account(request):
 </body>
 
 </html>
-            '''.format(username, random_andom_password)
+            '''.format(username, random_andom_password, request.build_absolute_uri(reverse('admin-login')))
             
             email_from = settings.EMAIL_HOST_USER
             email_to = [email]
@@ -2376,7 +2366,7 @@ def Create_admin_account(request):
         return render(request, 'admin_templates/account_templates/create_account.html', context)
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Manage_admin_account(request):
 
     pending_count = Civilian_victims.objects.filter(approval = False).count() + Analysis_articles.objects.filter(approval=False, draft=False).count()
@@ -2389,7 +2379,7 @@ def Manage_admin_account(request):
     return render(request, 'admin_templates/account_templates/account_management.html', context)
 
 class Update_admin_permissions(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
-    redirect_field_name = '/authentication_required/'
+    redirect_field_name = 'authentication_required'
     template_name = 'admin_templates/account_templates/update_admin_permission.html'
     model = Administrator
     form_class = Administrator_form
@@ -2410,7 +2400,7 @@ class Update_admin_permissions(LoginRequiredMixin, SuccessMessageMixin, UpdateVi
 
         return reverse('manage-admin-account')
         
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Deactivate_admin_account(request, admin_id):
     if not request.user.is_superuser:
         return JsonResponse(
@@ -2437,7 +2427,7 @@ def Deactivate_admin_account(request, admin_id):
     )
 
         
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Pending_posts_management(request):
 
     pending_count = Civilian_victims.objects.filter(approval = False).count() + Analysis_articles.objects.filter(approval=False, draft=False).count()
@@ -2456,7 +2446,7 @@ def Pending_posts_management(request):
 
 
 class Approve_Civilian_Victim(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
-    redirect_field_name = '/authentication_required/'
+    redirect_field_name = 'authentication_required'
     template_name = 'admin_templates/pending_templates/approve_civilian_victim.html'
     model = Civilian_victims
     form_class = Approve_Civilian_Victim_Form
@@ -2479,7 +2469,7 @@ class Approve_Civilian_Victim(LoginRequiredMixin, SuccessMessageMixin, UpdateVie
 
 
 class Approve_Article_Analysis(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
-    redirect_field_name = '/authentication_required/'
+    redirect_field_name = 'authentication_required'
     template_name = 'admin_templates/pending_templates/approve_analysis_articles.html'
     model = Analysis_articles
     form_class = Approve_Analysis_Form
@@ -2501,7 +2491,7 @@ class Approve_Article_Analysis(LoginRequiredMixin, SuccessMessageMixin, UpdateVi
         return reverse('pending-posts-management')
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Account_settings(request):
 
     pending_count = Civilian_victims.objects.filter(approval = False).count() + Analysis_articles.objects.filter(approval=False, draft=False).count()
@@ -2521,12 +2511,12 @@ def Account_settings(request):
         current_user.save()
         messages.success(request, 'Account Updated Successfully')
 
-        return redirect('/Account-settings/')
+        return redirect('account-settings')
 
     return render(request, 'admin_templates/admin_settings/settings.html', context)
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Password_settings(request):
 
     pending_count = Civilian_victims.objects.filter(approval = False).count() + Analysis_articles.objects.filter(approval=False, draft=False).count()
@@ -2551,13 +2541,13 @@ def Password_settings(request):
         else:
             messages.error(request, 'Old password is not correct')
 
-        return redirect('/Account-settings/')
+        return redirect('account-settings')
 
     return render(request, 'admin_templates/admin_settings/settings.html', context)
 
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Profile_picture_settings(request):
 
     pending_count = Civilian_victims.objects.filter(approval = False).count() + Analysis_articles.objects.filter(approval=False, draft=False).count()
@@ -2576,13 +2566,13 @@ def Profile_picture_settings(request):
 
         messages.success(request, 'Profile picture has been successfully changed')
 
-        return redirect('/Account-settings/')
+        return redirect('account-settings')
 
     return render(request, 'admin_templates/admin_settings/settings.html', context)
 
 
 
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def Webmail_password_setting(request):
 
     if request.method == 'POST':
@@ -2595,27 +2585,27 @@ def Webmail_password_setting(request):
                     get_first_row.save()
                     messages.success(request, 'Webmail password updated successfully!')
             
-                    return redirect('/Account-settings/')
+                    return redirect('account-settings')
                 else:
                     messages.error(request, 'New password doesn\'t match!')
             
-                    return redirect('/Account-settings/')
+                    return redirect('account-settings')
                     
             else:
                 messages.error(request, 'Old webinar password is not correct!')
         
-                return redirect('/Account-settings/')
+                return redirect('account-settings')
         else:
             Webmail_password_manager.objects.create(password = request.POST.get("new_webmail_password"))
 
             messages.success(request, 'Webmail password saved successfully!')
     
-            return redirect('/Account-settings/')
+            return redirect('account-settings')
 
     return render(request, 'admin_templates/admin_settings/settings.html', context)
     
 # export database SQL backup
-@login_required(login_url='/Adminstrator-login-page', redirect_field_name='authentication_required')
+@login_required(redirect_field_name='authentication_required')
 def export_database(request):
     database = settings.DATABASES['default']
     current_date = datetime.now().strftime('%m-%d-%Y')

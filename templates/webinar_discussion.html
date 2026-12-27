@@ -28,7 +28,7 @@
         <div class="col-lg-4 col-md-6">
           <div class="service-item  position-relative">
             <p>{{ item.webinar_title }}</p>
-            <a href="/View-panel-discussion/{{ item.id }}" class="readmore stretched-link">Read more <i class="bi bi-arrow-right"></i></a>
+            <a href="{% url 'view-webinar-discussion' item.id %}" class="readmore stretched-link">Read more <i class="bi bi-arrow-right"></i></a>
           </div>
         </div>
         {% endfor %}
@@ -45,8 +45,8 @@
         <div class="pagination justify-content-center">
             <span class="step-links">
               {% if page.has_previous %}
-                  <a href="?page=1"><button class="btn btn-block btn-outline-dark btn-sm">&laquo; first</button></a>
-                  <a href="?page={{ page.previous_page_number }}"><button class="btn btn-block btn-outline-dark btn-sm">previous</button></a>
+                  <a href="{% url 'webinar-discussion-page' %}?page=1"><button class="btn btn-block btn-outline-dark btn-sm">&laquo; first</button></a>
+                  <a href="{% url 'webinar-discussion-page' %}?page={{ page.previous_page_number }}"><button class="btn btn-block btn-outline-dark btn-sm">previous</button></a>
               {% endif %}
 
                 <span class="current">
@@ -54,8 +54,8 @@
                 </span>
 
               {% if page.has_next %}
-                  <a href="?page={{ page.next_page_number }}"><button class="btn btn-block btn-outline-dark btn-sm">next</button></a>
-                  <a href="?page={{ page.paginator.num_pages }}"><button class="btn btn-block btn-outline-dark btn-sm">last &raquo;</button></a>
+                  <a href="{% url 'webinar-discussion-page' %}?page={{ page.next_page_number }}"><button class="btn btn-block btn-outline-dark btn-sm">next</button></a>
+                  <a href="{% url 'webinar-discussion-page' %}?page={{ page.paginator.num_pages }}"><button class="btn btn-block btn-outline-dark btn-sm">last &raquo;</button></a>
               {% endif %}
             </span>
             </div>
