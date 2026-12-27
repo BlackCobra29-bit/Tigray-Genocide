@@ -6,6 +6,7 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from PIL import Image
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.db import connection
@@ -611,6 +612,77 @@ class PhotoArchivePerformanceTests(TestCase):
             for index in range(64)
         ])
 
+    def test_only_signed_in_superusers_receive_photo_edit_links(self):
+        archive = reverse('archive-photo')
+        user_model = get_user_model()
+        superuser = user_model.objects.create_user(username='photo-editor', is_staff=True, is_superuser=True)
+        staff = user_model.objects.create_user(username='photo-staff', is_staff=True)
+        regular = user_model.objects.create_user(username='photo-user')
+        for user in (superuser, None, staff, regular):
+            if user is None:
+                self.client.logout()
+            else:
+                self.client.force_login(user)
+            for params, headers in (
+                ({}, {}),
+                ({'woreda': 'Archive Test Woreda'}, {'HX-Request': 'true'}),
+                ({'page': 2, 'append': 1}, {'HX-Request': 'true'}),
+            ):
+                with self.subTest(user=user, params=params):
+                    response = self.client.get(archive, params, headers=headers)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(len(response.context['page']), 30)
+                    if user == superuser:
+                        self.assertIn('no-store', response['Cache-Control'])
+                        self.assertContains(response, 'bi-pencil-fill', count=30)
+                        self.assertContains(response, 'hx-history="false"', count=30)
+                    else:
+                        self.assertNotContains(response, 'bi-pencil-fill')
+                    for item in response.context['page']:
+                        url = reverse('update-photo-archive', args=[item.pk])
+                        if user == superuser:
+                            self.assertContains(response, f'href="{url}" hx-boost="false"', count=1)
+                        else:
+                            self.assertNotContains(response, url)
+
+    def test_homepage_photo_edits_stay_private_with_cold_and_warm_caches(self):
+        self.addCleanup(cache.clear)
+        homepage = reverse('app-index')
+        users = get_user_model().objects
+        superuser = users.create_user(username='homepage-editor', is_staff=True, is_superuser=True)
+        staff = users.create_user(username='homepage-staff', is_staff=True)
+
+        for warm_cache in (False, True):
+            with self.subTest(warm_cache=warm_cache):
+                cache.clear()
+                if warm_cache:
+                    self.client.get(homepage)
+                self.client.force_login(superuser)
+                response = self.client.get(homepage)
+                self.assertIn('no-store', response['Cache-Control'])
+                self.assertContains(response, 'bi-pencil-fill', count=12)
+                links = [reverse('update-photo-archive', args=[item.pk])
+                         for item in response.context['photo_archives']]
+                for link in links:
+                    self.assertContains(response, f'href="{link}" hx-boost="false"', count=1)
+
+                self.client.logout()
+                public = self.client.get(homepage)
+                self.client.force_login(staff)
+                for page in (public, self.client.get(homepage)):
+                    self.assertNotContains(page, 'bi-pencil-fill')
+                    for link in links:
+                        self.assertNotContains(page, link)
+                self.client.logout()
+
+    def test_archive_history_restore_after_logout_returns_full_public_page(self):
+        response = self.client.get(
+            reverse('archive-photo'),
+            headers={'HX-Request': 'true', 'HX-History-Restore-Request': 'true'},
+        )
+        self.assertTemplateUsed(response, 'archive_by_photo.html')
+        self.assertNotContains(response, 'bi-pencil-fill')
+
     def test_initial_archive_loads_thirty_records_with_bounded_queries(self):
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse('archive-photo'))
@@ -715,7 +787,10 @@ class PhotoArchivePerformanceTests(TestCase):
                     preview = response.context['preview_url']
                     self.assertContains(response, f'property="og:image" content="{preview}"')
                     self.assertContains(response, f'name="twitter:image" content="{preview}"')
-                    self.assertContains(response, f'src="{item.photo.url}"')
+                    self.assertContains(response, f'src="{item.display_url()}"')
+                    self.assertNotContains(response, f'src="{item.photo.url}"')
+                    with item.photo.open('rb') as original:
+                        self.assertEqual(original.read(), source.getvalue())
                     self.assertContains(response, 'property="og:image:type" content="image/jpeg"')
                     self.assertEqual(self.client.get(path, secure=True).context['preview_url'], preview)
                     with item.photo.storage.open(preview.removeprefix('https://testserver/media/')) as file:

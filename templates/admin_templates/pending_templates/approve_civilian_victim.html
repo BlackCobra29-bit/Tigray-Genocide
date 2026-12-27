@@ -108,7 +108,7 @@
 
                 <div class="col-md-6">
                   Photo (<i>optional</i>)
-                  {{ form.picture }}
+                  {% include 'admin_templates/image_input.html' with field=form.picture only %}
                 </div>
               
                 <div class="form-group">

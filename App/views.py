@@ -31,6 +31,7 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from .forms import Civilian_Victim_Form
+from .forms import ArchiveSubmissionForm, CivilianPhotoForm, ProfilePictureForm
 from .forms import AnalysisArticleForm
 from .forms import Webinar_discussion_Form
 from .forms import Photo_Archive_Form
@@ -361,8 +362,7 @@ def build_victim_map(selected_woreda=None):
     return rendered_map, woreda_list
 
 
-@cache_page(settings.PUBLIC_HTML_CACHE_SECONDS)
-def index(request):
+def _render_homepage(request):
     random_hero_image = get_random_instance(Hero_images.objects.only('hero_image'))
     hero_image_url = (
         get_optimized_image_url(
@@ -600,6 +600,17 @@ def index(request):
 
     return render(request, 'index.html', context)
     """
+
+
+_public_homepage = cache_page(settings.PUBLIC_HTML_CACHE_SECONDS)(_render_homepage)
+_signed_in_homepage = never_cache(_render_homepage)
+
+
+def index(request):
+    # Keep personalized photo controls out of the shared homepage cache.
+    if request.user.is_authenticated:
+        return _signed_in_homepage(request)
+    return _public_homepage(request)
 
 
 def civilian_victims_by_name(request):
@@ -908,6 +919,7 @@ def View_webinar_discussion(request, id):
 
     return render(request, 'view_panel_discussion.html', context)
 
+@never_cache
 def Archive_photo(request):
     woreda = get_public_woreda(request)
     photo_archives = get_photo_archive_queryset()
@@ -921,16 +933,14 @@ def Archive_photo(request):
         'woreda': woreda,
         'next_querystring': build_querystring(request, page=page.next_page_number()) if page.has_next() else '',
     }
-    if is_partial_request(request) and (request.GET.get('append') == '1' or request.GET.get('page')):
-        return render(request, 'public_partials/photo_archive_batch.html', context)
+    # HTMX must fetch the full page when edit links prevent a history snapshot.
+    if is_partial_request(request) and request.headers.get('HX-History-Restore-Request') != 'true':
+        if request.GET.get('append') == '1' or request.GET.get('page'):
+            return render(request, 'public_partials/photo_archive_batch.html', context)
+        return render(request, 'public_partials/photo_archive_results.html', context)
 
     context['woreda_list'] = get_public_woredas()
-    return render_public_response(
-        request,
-        'archive_by_photo.html',
-        context,
-        partial_template='public_partials/photo_archive_results.html',
-    )
+    return render(request, 'archive_by_photo.html', context)
     
 
 def archive_photo_detail(request, pk):
@@ -980,13 +990,10 @@ def Watch_video(request, id):
 
 
 def Send_us_information(request):
-
-    context = {
-        'atrocity_choices': Civilian_victims.Perpetrator_Choices,
-        'woreda_list': Tigray_woreda.objects.all(),
-    }
-
     if request.method == 'POST':
+        form = CivilianPhotoForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return JsonResponse({'success': False, 'message': form.errors['photo'][0]}, status=400)
         civilian_model = Civilian_victims()
         civilian_model.sender_fullname = request.POST.get('sender_fullname')
         civilian_model.sender_location = request.POST.get('sender_address')
@@ -996,7 +1003,7 @@ def Send_us_information(request):
             'first_name') + ' ' + request.POST.get('middle_name') + ' ' + request.POST.get('last_name')
         civilian_model.gender = request.POST.get('gender')
         civilian_model.age = request.POST.get('age') or None
-        civilian_model.picture = request.FILES.get('photo') or civilian_model.default_picture
+        civilian_model.picture = form.cleaned_data['photo'] or civilian_model.default_picture
         civilian_model.perpetrator = request.POST.get('perpetrator')
         woreda_obj = Tigray_woreda.objects.get(woreda_name=canonical_woreda_name(request.POST.get('woreda', '')))
         civilian_model.woreda = woreda_obj
@@ -1009,17 +1016,18 @@ def Send_us_information(request):
 
         return JsonResponse({'success': True})
 
-    return render(request, 'send_us_information.html', context)
+    return render(request, 'send_us_information.html', {
+        'upload_form': CivilianPhotoForm(),
+        'atrocity_choices': Civilian_victims.Perpetrator_Choices,
+        'woreda_list': get_public_woredas(),
+    })
     
 def Send_archive(request):
-    
-    context = {
-        'woreda_list': Tigray_woreda.objects.all(),
-    }
-    
     if request.method == 'POST':
-        # email message setting
-        archive_file = request.FILES['photo']
+        form = ArchiveSubmissionForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return JsonResponse({'success': False, 'message': form.errors['photo'][0]}, status=400)
+        archive_file = form.cleaned_data['photo']
         email_subject = request.POST['sender_email']
         email_body = '''
                 <!DOCTYPE html
@@ -1140,7 +1148,10 @@ def Send_archive(request):
         
         return JsonResponse({'success': True})
     
-    return render(request, 'send-archive.html', context)
+    return render(request, 'send-archive.html', {
+        'upload_form': ArchiveSubmissionForm(),
+        'woreda_list': get_public_woredas(),
+    })
 
 def About_us(request):
 
@@ -1237,14 +1248,15 @@ def admin_dashboard(request):
 @login_required(redirect_field_name='authentication_required')
 def add_civilian_victim(request):
     success_message = ""
+    photo_form = CivilianPhotoForm(request.POST, request.FILES) if request.method == 'POST' else CivilianPhotoForm()
 
-    if request.method == 'POST':
+    if request.method == 'POST' and photo_form.is_valid():
         civilian_model = Civilian_victims()
         civilian_model.author_id = request.user.pk
         civilian_model.full_name = request.POST.get('fullname')
         civilian_model.gender = request.POST.get('gender')
         civilian_model.age = request.POST.get('age') or None
-        civilian_model.picture = request.FILES.get('photo') or civilian_model.default_picture
+        civilian_model.picture = photo_form.cleaned_data['photo'] or civilian_model.default_picture
         civilian_model.perpetrator = request.POST.get('perpetrator')
         woreda_obj = Tigray_woreda.objects.only(
             'woreda_name',
@@ -1277,6 +1289,8 @@ def add_civilian_victim(request):
                 },
                 status=200,
             )
+    elif request.method == 'POST' and _is_ajax_request(request):
+        return JsonResponse({'success': False, 'message': photo_form.errors['photo'][0]}, status=400)
 
     administrator = Administrator.objects.get(user=request.user)
     request.user._state.fields_cache["administrator"] = administrator
@@ -1286,6 +1300,7 @@ def add_civilian_victim(request):
         'atrocity_choices': Civilian_victims.Perpetrator_Choices,
         'woreda_list': get_admin_civilian_woreda_names(),
         'success_message': success_message,
+        'photo_form': photo_form,
     }
 
     return render(request, 'admin_templates/civilian_victim/add_civilian_victim.html', context)
@@ -2499,6 +2514,7 @@ def Account_settings(request):
     current_user = User.objects.get(username = request.user.username)
 
     context = {
+        'profile_form': ProfilePictureForm(),
         'pending_count': pending_count,
         'Administrator': Administrator.objects.get(user=request.user),
         'webinar_password': Webmail_password_manager.objects.all().count()
@@ -2524,6 +2540,7 @@ def Password_settings(request):
     current_user = User.objects.get(username = request.user.username)
 
     context = {
+        'profile_form': ProfilePictureForm(),
         'pending_count': pending_count,
         'Administrator': Administrator.objects.get(user=request.user)
     }
@@ -2549,26 +2566,17 @@ def Password_settings(request):
 
 @login_required(redirect_field_name='authentication_required')
 def Profile_picture_settings(request):
-
-    pending_count = Civilian_victims.objects.filter(approval = False).count() + Analysis_articles.objects.filter(approval=False, draft=False).count()
-
-    current_user = User.objects.get(username = request.user.username)
-    current_admin_profile = Administrator.objects.get(user = current_user)
-
-    context = {
-        'pending_count': pending_count,
-        'Administrator': Administrator.objects.get(user=request.user)
-    }
-
     if request.method == 'POST':
-        current_admin_profile.admin_photo = request.FILES.get('new_profile_picture')
-        current_admin_profile.save()
-
+        form = ProfilePictureForm(request.POST, request.FILES)
+        if not form.is_valid():
+            messages.error(request, form.errors['new_profile_picture'][0])
+            return redirect('account-settings')
+        profile = Administrator.objects.get(user=request.user)
+        profile.admin_photo = form.cleaned_data['new_profile_picture']
+        profile.save(update_fields=['admin_photo'])
         messages.success(request, 'Profile picture has been successfully changed')
 
-        return redirect('account-settings')
-
-    return render(request, 'admin_templates/admin_settings/settings.html', context)
+    return redirect('account-settings')
 
 
 

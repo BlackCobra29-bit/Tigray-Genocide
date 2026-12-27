@@ -86,7 +86,7 @@
           <!-- menu profile quick info -->
           <div class="profile clearfix">
             <div class="profile_pic">
-              <img src="{{ request.user.administrator.admin_photo.url }}" alt="..." class="img-circle profile_img">
+              <img src="{{ request.user.administrator.profile_photo_url }}" alt="..." class="img-circle profile_img">
             </div>
             <div class="profile_info">
               <span>Welcome,</span>
@@ -228,7 +228,7 @@
               <li class="nav-item dropdown open" style="padding-left: 15px;">
                 <a href="javascript:;" class="user-profile dropdown-toggle" aria-haspopup="true" id="navbarDropdown"
                   data-toggle="dropdown" aria-expanded="false">
-                  <img src="{{ request.user.administrator.admin_photo.url }}" alt="">
+                  <img src="{{ request.user.administrator.profile_photo_url }}" alt="">
                   {{ request.user.first_name }} {{ request.user.last_name }}
                 </a>
                 <div class="dropdown-menu dropdown-usermenu pull-right" aria-labelledby="navbarDropdown">

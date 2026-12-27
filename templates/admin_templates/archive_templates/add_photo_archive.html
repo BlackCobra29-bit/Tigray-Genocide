@@ -73,8 +73,7 @@
 
               <div class="col-md-6">
                 Photo : <span class="required" style="color: #dc3545;">*</span> 
-                {{ photo_archive_form.photo }}
-                {{ photo_archive_form.photo.errors }}
+                {% include 'admin_templates/image_input.html' with field=photo_archive_form.photo only %}
               </div>
 
               <div class="col-md-12 form-group">

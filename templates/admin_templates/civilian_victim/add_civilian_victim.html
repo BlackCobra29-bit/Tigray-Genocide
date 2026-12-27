@@ -103,7 +103,7 @@
 
               <div class="col-md-6">
                 Photo (<i>optional</i>)
-                <input type="file" class="form-control" name="photo">
+                {% include 'admin_templates/image_input.html' with field=photo_form.photo only %}
               </div>
 
               <div class="form-group">

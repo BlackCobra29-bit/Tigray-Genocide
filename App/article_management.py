@@ -151,7 +151,7 @@ def _article_row(article, user):
     if article.thumbnail and article.thumbnail.name:
         thumbnail = format_html(
             '<a href="{}" target="_blank" rel="noopener">Open in new tab</a>',
-            article.thumbnail.url,
+            article.thumbnail_url(),
         )
 
     return [

@@ -1,6 +1,8 @@
 import io
+import mimetypes
 import re
 import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from PIL import Image
@@ -206,6 +208,57 @@ class AddPhotoArchivePerformanceTests(TestCase):
                 location="Invalid Image Location",
             ).exists()
         )
+
+    def test_modern_photo_upload_and_replacement_preserve_originals(self):
+        item = None
+        formats = (("heic", "HEIF"), ("heif", "HEIF"), ("avif", "AVIF"))
+        for index, (extension, codec) in enumerate(formats, start=1):
+            with self.subTest(extension=extension):
+                source = io.BytesIO()
+                Image.new("RGB", (1056, 2112), "blue").save(source, format=codec)
+                payload = self.build_payload()
+                payload.pop("graphic")
+                payload["photo"] = SimpleUploadedFile(
+                    f"portrait.{extension}", source.getvalue(), content_type=f"image/{extension}"
+                )
+                url = (reverse("update-photo-archive", args=[item.pk]) if item
+                       else reverse("add-photo-archive"))
+                with self.captureOnCommitCallbacks(execute=True):
+                    response = self.client.post(url, payload)
+                self.assertEqual(response.status_code, 302)
+                item = Photo_archive.objects.get()
+                self.assertTrue(item.photo.name.endswith(f".{extension}"))
+                with item.photo.open("rb") as original:
+                    self.assertEqual(original.read(), source.getvalue())
+
+                folder = Path(item.photo.path).parent / "optimized"
+                self.assertEqual(len(list(folder.glob("*.webp"))), 2 * index)
+                thumbnail = item.thumbnail_url()
+                display = item.display_url()
+                for link, size in ((thumbnail, (300, 600)), (display, (1024, 2048))):
+                    self.assertEqual(mimetypes.guess_type(link)[0], "image/webp")
+                    with Image.open(folder / Path(link).name) as image:
+                        self.assertEqual(image.format, "WEBP")
+                        self.assertEqual(image.size, size)
+
+                cache.clear()
+                for route in ("app-index", "archive-photo"):
+                    page = self.client.get(reverse(route))
+                    self.assertContains(page, f'src="{thumbnail}"')
+                    self.assertContains(page, f'data-href="{display}"')
+                    self.assertNotContains(page, item.photo.url)
+                detail = self.client.get(reverse("archive-photo-detail", args=[item.pk]))
+                self.assertContains(detail, f'src="{display}"')
+                self.assertNotContains(detail, item.photo.url)
+
+    def test_corrupt_modern_images_are_rejected(self):
+        for extension in ("avif", "heic", "heif"):
+            with self.subTest(extension=extension):
+                payload = self.build_payload()
+                payload["photo"] = SimpleUploadedFile(f"invalid.{extension}", b"invalid image")
+                response = self.client.post(reverse("add-photo-archive"), payload)
+                self.assertIn("photo", response.context["photo_archive_form"].errors)
+        self.assertFalse(Photo_archive.objects.exists())
 
     def test_non_superuser_cannot_create_photo_archive(self):
         self.client.force_login(self.denied_user)

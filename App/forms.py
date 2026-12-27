@@ -1,3 +1,5 @@
+import mimetypes
+
 from django.forms import ModelForm
 from .models import Civilian_victims
 from .models import Analysis_articles
@@ -15,6 +17,44 @@ from captcha.fields import CaptchaField
 from django_summernote.widgets import SummernoteWidget
 
 from .admin_civilian_form import get_admin_civilian_woreda_names
+
+IMAGE_ACCEPT = 'image/*,.avif,.heic,.heif'
+IMAGE_HELP = 'AVIF, HEIC and HEIF are supported alongside JPG, PNG and WebP. The original file is kept unchanged.'
+
+
+class ImageUploadInput(forms.ClearableFileInput):
+    image_help = IMAGE_HELP
+
+    def __init__(self, attrs=None):
+        super().__init__({'class': 'form-control', 'accept': IMAGE_ACCEPT, **(attrs or {})})
+
+
+class CivilianPhotoForm(forms.Form):
+    photo = forms.ImageField(required=False, widget=ImageUploadInput)
+
+
+class ArchiveSubmissionForm(forms.Form):
+    photo = forms.FileField(
+        widget=forms.FileInput(attrs={
+            'class': 'form-control', 'id': 'file', 'accept': f'{IMAGE_ACCEPT},video/*',
+        }),
+        error_messages={'required': 'Choose a photo or video to send.'},
+    )
+
+    def clean_photo(self):
+        upload = self.cleaned_data['photo']
+        # Phone browsers sometimes report generic content types for media.
+        guessed_type, _ = mimetypes.guess_type(upload.name)
+        media_type = guessed_type or upload.content_type or ''
+        if media_type.startswith('video/'):
+            upload.content_type = media_type
+            return upload
+        return forms.ImageField().clean(upload)
+
+
+class ProfilePictureForm(forms.Form):
+    new_profile_picture = forms.ImageField(widget=ImageUploadInput)
+
 
 class LoginCaptchaForm(forms.Form):
     captcha = CaptchaField()
@@ -50,6 +90,7 @@ class Civilian_Victim_Form(ModelForm):
                  'full_name', 'age', 'gender', 'perpetrator', 'place_of_killing', 
                   'woreda', 'date_of_event', 'source', 'source_link', 'remark', 'picture', 'approval']
         widgets = {
+            'picture': ImageUploadInput(),
             'sender_fullname': forms.TextInput(attrs={'class': 'form-control'}),
             'sender_location': forms.TextInput(attrs={'class': 'form-control'}),
             'sender_email': forms.EmailInput(attrs={'class': 'form-control'}),
@@ -102,6 +143,7 @@ class Approve_Civilian_Victim_Form(ModelForm):
                  'full_name', 'age', 'gender', 'perpetrator', 'place_of_killing', 
                   'woreda', 'date_of_event', 'source', 'source_link', 'remark', 'picture', 'approval']
         widgets = {
+            'picture': ImageUploadInput(),
             'sender_fullname': forms.TextInput(attrs={'class': 'form-control'}),
             'sender_location': forms.TextInput(attrs={'class': 'form-control'}),
             'sender_email': forms.EmailInput(attrs={'class': 'form-control'}),
@@ -149,12 +191,7 @@ class AnalysisArticleForm(forms.ModelForm):
                     'id': 'title-input'
                 }
             ),
-            'thumbnail': forms.ClearableFileInput(
-                attrs={
-                    'class': 'form-control',
-                    'id': 'thumbnail-input'
-                }
-            ),
+            'thumbnail': ImageUploadInput({'id': 'thumbnail-input'}),
             'content': SummernoteWidget(),  # WYSIWYG editor
             'endf_related': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'personal_account': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
@@ -188,6 +225,7 @@ class Approve_Analysis_Form(forms.ModelForm):
     model = Analysis_articles
     fields = ['title', 'thumbnail', 'content', 'endf_related', 'personal_account', 'approval']
     widgets = {
+      'thumbnail': ImageUploadInput(),
       'title': forms.Textarea(attrs={'class': 'form-control', 'rows': '2'})
     }      
 
@@ -208,7 +246,7 @@ class Photo_Archive_Form(forms.ModelForm):
       'woreda': forms.Select(attrs={'class': 'selectpicker form-control'}),
       'date_of_event': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
       'description': forms.Textarea(attrs={'class': 'form-control', 'rows': '3'}),
-      'photo': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
+      'photo': ImageUploadInput(),
       'graphic': forms.CheckboxInput(),
     }
 

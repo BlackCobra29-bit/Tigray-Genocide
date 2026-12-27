@@ -33,7 +33,7 @@
             <article>
   
               <div class="post-img">
-                <img src="{{ article.thumbnail.url }}" style="height: 239px; width: 100%;" alt="" class="img-fluid" loading="lazy">
+                <img src="{{ article.thumbnail_url }}" style="height: 239px; width: 100%;" alt="" class="img-fluid" loading="lazy">
               </div>
   
               <h2 class="title">
@@ -41,7 +41,7 @@
               </h2>
   
               <div class="d-flex align-items-center">
-                  <img src="{{ article.author.administrator.admin_photo.url }}" alt="" class="img-fluid post-author-img flex-shrink-0" loading="lazy">
+                  <img src="{{ article.author.administrator.profile_photo_url }}" alt="" class="img-fluid post-author-img flex-shrink-0" loading="lazy">
                 <div class="post-meta">
                   <p class="post-author-list">{{ article.author.first_name }} {{ article.author.last_name }}</p>
                   <p class="post-date">

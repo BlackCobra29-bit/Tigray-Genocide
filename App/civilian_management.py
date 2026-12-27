@@ -186,11 +186,9 @@ def _format_common_cells(victim):
         if victim.remark
         else UNKNOWN_CELL
     )
-    try:
-        picture_url = victim.picture.url
-    except ValueError:
-        picture = UNKNOWN_CELL
-    else:
+    picture_url = victim.picture_url()
+    picture = UNKNOWN_CELL
+    if picture_url:
         picture = format_html(
             '<a href="{}" target="_blank">Open in new tab</a>',
             picture_url,

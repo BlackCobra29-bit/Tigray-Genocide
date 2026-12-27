@@ -124,7 +124,7 @@
 
                                         <div class="col-md-12 col-sm-12  form-group">
                                             Photo: <span class="required" style="color: #dc3545;">*</span>
-                                            <input type="file" name="new_profile_picture"  accept="image/*" class="form-control" required>
+                                            {% include 'admin_templates/image_input.html' with field=profile_form.new_profile_picture only %}
                                         </div>
               
                                         <div class="form-group">

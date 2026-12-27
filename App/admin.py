@@ -1,4 +1,7 @@
 from django.contrib import admin
+from django.contrib.admin.widgets import AdminFileWidget
+from django.db import models
+from .forms import IMAGE_ACCEPT, IMAGE_HELP
 from django.utils.html import format_html
 from .models import Civilian_victims
 from .models import Unverified_civilian
@@ -21,12 +24,21 @@ admin.site.site_header = "TigrayGenocide"
 admin.site.site_title = "TigrayGenocide Admin"
 admin.site.index_title = "TigrayGenocide Administration Panel"
 
+class ImageUploadAdminMixin:
+    formfield_overrides = {
+        models.ImageField: {
+            "widget": AdminFileWidget(attrs={"accept": IMAGE_ACCEPT}),
+            "help_text": IMAGE_HELP,
+        },
+    }
+
+
 class CivilianVictimsResource(resources.ModelResource):
     class Meta:
         model = Civilian_victims
         
 @admin.register(Civilian_victims)
-class CivilianVictimsAdmin(ImportExportModelAdmin):
+class CivilianVictimsAdmin(ImageUploadAdminMixin, ImportExportModelAdmin):
     resource_class = CivilianVictimsResource
     
     list_display = (
@@ -89,7 +101,7 @@ class CivilianVictimsAdmin(ImportExportModelAdmin):
             return "No image uploaded."
         return format_html(
             '<img src="{}" alt="Victim picture preview" style="max-height: 220px; max-width: 320px; border-radius: 6px;" />',
-            obj.picture.url,
+            obj.picture_url(),
         )
     picture_preview.short_description = "Preview"
     
@@ -136,7 +148,7 @@ class PhotoArchiveResource(resources.ModelResource):
         model = Photo_archive
 
 @admin.register(Photo_archive)
-class PhotoArchiveAdmin(ImportExportModelAdmin):
+class PhotoArchiveAdmin(ImageUploadAdminMixin, ImportExportModelAdmin):
     resource_class = PhotoArchiveResource
 
     list_display = (
@@ -180,12 +192,12 @@ class PhotoArchiveAdmin(ImportExportModelAdmin):
             return "No image uploaded."
         return format_html(
             '<img src="{}" alt="Photo archive preview" style="max-height: 220px; max-width: 320px; border-radius: 6px;" />',
-            obj.photo.url,
+            obj.thumbnail_url(),
         )
     photo_preview.short_description = "Preview"
     
 @admin.register(Analysis_articles)
-class AnalysisArticlesAdmin(SummernoteModelAdmin):
+class AnalysisArticlesAdmin(ImageUploadAdminMixin, SummernoteModelAdmin):
     list_display = (
         'short_title',
         'author',
@@ -228,7 +240,10 @@ class WebinarAdmin(SummernoteModelAdmin):
     search_fields = ('webinar_title', 'webinar_content', 'author__username')
     summernote_fields = ('webinar_content',)
 admin.site.register(Video_archive)
-admin.site.register(Administrator)
+@admin.register(Administrator, Hero_images)
+class ImageUploadAdmin(ImageUploadAdminMixin, admin.ModelAdmin):
+    pass
+
+
 admin.site.register(Tigray_woreda)
-admin.site.register(Hero_images)
 admin.site.register(Webmail_password_manager)

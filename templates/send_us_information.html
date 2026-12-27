@@ -201,7 +201,7 @@
                       </div>
 
                       <div class="col-md-6 col-sm-12  form-group">
-                        <span id="date_of_event">Date of Event</span> (<i>optional</i>)
+                        <span id="date_of_event">Date of Event (Optional)</span>
                         <code>(dd-mm-yyyy GC format)</code>
                         <input type="date" class="form-control" placeholder="" name="date_of_event">
                       </div>
@@ -212,8 +212,9 @@
                       </div>
 
                       <div class="col-md-6">
-                        <span id="photo">Photo</span> (<i>optional</i>)
-                        <input type="file" class="form-control" name="photo" accept="image/*">
+                        <label id="photo" for="id_photo">Photo</label> (<i>optional</i>)
+                        {{ upload_form.photo }}
+                        <small class="form-text text-muted">Photos can be AVIF, HEIC, HEIF, JPG, PNG or WebP.</small>
                       </div>
 
                       <div class="form-group">
@@ -244,66 +245,7 @@
     </div>
 
 
-    <script>
-    document
-      .getElementById("sendForm")
-      .addEventListener("submit", function (event) {
-        event.preventDefault(); // Prevent default form submission
-        if (
-          $("#sender_name").parsley().isValid() &&
-          $("#sender_address").parsley().isValid() &&
-          $("#sender_email").parsley().isValid() &&
-          $("#sender_phone").parsley().isValid() &&
-          $("#first_name").parsley().isValid() &&
-          $("#middle_name").parsley().isValid() &&
-          $("#last_name").parsley().isValid() &&
-          $("#gender").parsley().isValid() &&
-          $("#perpetrator").parsley().isValid() &&
-          $("#woreda").parsley().isValid()
-        ) {
-          // Show the loading indicator
-          $("#loadingIndicator").show();
-
-          var submitButton = document.getElementById("submit-btn");
-          submitButton.innerHTML = "Sending...";
-          submitButton.disabled = true;
-
-          var formData = new FormData(this);
-          var xhr = new XMLHttpRequest();
-
-          xhr.open('POST', this.action);
-          xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
-          xhr.onload = function () {
-            if (xhr.status === 200) {
-              var response = JSON.parse(xhr.responseText);
-              if (response.success) {
-                // Hide the loading indicator when the request is complete
-                $("#loadingIndicator").hide();
-                swal(
-                  "Form Sent!",
-                  "Your form has been sent successfully.",
-                  "success"
-                );
-                submitButton.innerHTML = "Submit";
-                submitButton.disabled = false; // Enable the button again
-                setTimeout(function() { location.reload();
-                        }, 2000);
-                
-              } else {
-                swal(
-                  "Oops!",
-                  "Failed to send form. Please try again.",
-                  "error"
-                );
-                submitButton.innerHTML = "Submit";
-                submitButton.disabled = false; // Enable the button again
-              }
-            }
-          };
-          xhr.send(formData);
-        }
-      });
-  </script>
+    <script defer src="{% static 'js/public-submission.js' %}"></script>
 
   <!-- jQuery -->
   <script src="{% static 'admin_static/js/jquery.min.js' %}"></script>
@@ -356,7 +298,7 @@
         $('#place_of_killing').text('ቦታ');
         $('#woreda').text('ወረዳ');
         $('#zone').text('ዞባ');
-        $('#date_of_event').text('ዕለተ-ፍፃመ');
+        $('#date_of_event').text('ዕለተ-ፍፃመ (ኣማራጺ)');
         $('#remark').text('ዝርዝር ሓበሬታ');
         $('#back').text('ይመለሱ');
         $('#submit').text('ይልኣኩ');
@@ -379,7 +321,7 @@
         $('#place_of_killing').text('Place of Killing');
         $('#woreda').text('woreda');
         $('#zone').text('Zone');
-        $('#date_of_event').text('Date of Event');
+        $('#date_of_event').text('Date of Event (Optional)');
         $('#remark').text('Remark');
         $('#photo').text('Photo');
         $('#back').text('Back');

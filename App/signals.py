@@ -70,6 +70,17 @@ def invalidate_homepage_after_video_archive_change(sender, **kwargs):
 
 
 @receiver(post_save, sender=Photo_archive)
+def prepare_archive_photos(sender, instance, raw, update_fields, **kwargs):
+    if raw or (update_fields is not None and "photo" not in update_fields):
+        return
+
+    # Generate both sizes after the original has been committed. Existing copies
+    # are reused on caption edits and missing copies are rebuilt on demand.
+    transaction.on_commit(instance.thumbnail_url)
+    transaction.on_commit(instance.display_url)
+
+
+@receiver(post_save, sender=Photo_archive)
 @receiver(post_delete, sender=Photo_archive)
 def invalidate_homepage_after_photo_archive_change(sender, **kwargs):
     # Photo archive changes should not wait for the homepage summary rebuild.

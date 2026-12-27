@@ -139,7 +139,7 @@
 
                 {% for random_article in random_articles %}
                 <div class="post-item mt-3">
-                  <img src="{{ random_article.thumbnail.url }}" style="height: 50px;" alt="" loading="lazy">
+                  <img src="{{ random_article.thumbnail_url }}" style="height: 50px;" alt="" loading="lazy">
                   <div>
                     <h4><a href="{% url 'view-article' random_article.id %}" style="font-weight: normal; font-size: 13px;">
                       {{ random_article.title }}</a></h4>

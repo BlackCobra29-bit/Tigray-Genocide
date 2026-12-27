@@ -1,12 +1,12 @@
 {% load static %}
 {% url 'archive-photo-detail' item.pk as photo_path %}
 <a href="{{ photo_path }}" hx-boost="false" class="glightbox" data-gallery="portfolio-gallery-app"
-   data-href="{{ item.photo.url }}" data-type="image" data-alt="{{ item.location|default:'Archive photo' }}">
+   data-href="{{ item.display_url }}" data-type="image" data-alt="{{ item.location|default:'Archive photo' }}">
   {% if item.graphic %}
     <img src="{% static 'img/graphic_img.png' %}" style="height: 200px; width: 100%;" class="img-fluid"
          alt="Graphic content. Open photo from {{ item.location|default:'the archive' }}" loading="lazy" decoding="async">
   {% else %}
-    <img src="{{ thumbnail|default:item.photo.url }}" style="height: 239px; width: 100%;" class="img-fluid"
+    <img src="{{ item.thumbnail_url }}" style="height: 239px; width: 100%;" class="img-fluid"
          alt="Open photo from {{ item.location|default:'the archive' }}" loading="lazy" decoding="async">
   {% endif %}
   <template class="glightbox-desc">
@@ -14,3 +14,11 @@
     <div class="photo-caption">{{ item.description|urlize }}</div>
   </template>
 </a>
+{% if request.user.is_authenticated and request.user.is_superuser %}
+  <a href="{% url 'update-photo-archive' item.pk %}" hx-boost="false" hx-history="false"
+     class="btn btn-light rounded-circle shadow-sm position-absolute top-0 end-0 m-2 d-inline-flex align-items-center justify-content-center"
+     style="z-index: 2; width: 2.5rem; height: 2.5rem;"
+     title="Edit photo" aria-label="Edit photo: {{ item.location|default:'Archive photo' }} — {{ item.description|truncatechars:60 }}">
+    <i class="bi bi-pencil-fill" aria-hidden="true"></i>
+  </a>
+{% endif %}

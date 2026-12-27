@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 import uuid
 
 from .fields import Char32UUIDField
+from .image_optimization import browser_image_url, get_optimized_image_url
 
 class Tigray_woreda(models.Model):
     woreda_name = models.CharField(primary_key=True, max_length = 255)
@@ -82,6 +83,9 @@ class Civilian_victims(models.Model):
             ),
         ]
 
+    def picture_url(self):
+        return browser_image_url(self.picture, 1600, 1600)
+
     @property
     def default_picture(self):
         if self.gender == 'Male':
@@ -152,6 +156,9 @@ class Analysis_articles(models.Model):
         help_text="This shows when the article was created."
     )
 
+    def thumbnail_url(self):
+        return browser_image_url(self.thumbnail, 800, 600)
+
     class Meta:
         ordering = ["-date_created"]
         verbose_name_plural = "Analysis articles"
@@ -211,6 +218,12 @@ class Photo_archive(models.Model):
     graphic = models.BooleanField(default=False)
     date_created = models.DateTimeField(default=timezone.now)
 
+    def thumbnail_url(self):
+        return get_optimized_image_url(self.photo, 800, 600)
+
+    def display_url(self):
+        return get_optimized_image_url(self.photo, 2048, 2048, quality=90)
+
     class Meta:
         ordering = ["-date_created"]
         verbose_name_plural = 'Photo archives'
@@ -255,6 +268,9 @@ class Administrator(models.Model):
     analysis_role = models.BooleanField(default=False)
     admin_photo = models.ImageField(upload_to = 'admin_pic', default = 'admin_pic/default.png')
     date_created = models.DateTimeField(default=timezone.now)
+
+    def profile_photo_url(self):
+        return browser_image_url(self.admin_photo, 160, 160)
 
     class Meta:
         ordering = ["-date_created"]

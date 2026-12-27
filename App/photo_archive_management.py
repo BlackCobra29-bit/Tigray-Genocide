@@ -92,7 +92,7 @@ def _photo_archive_action(photo_archive):
         archive_label,
         archive_label,
         photo_archive.location,
-        photo_archive.photo.url if photo_archive.photo else "",
+        photo_archive.thumbnail_url(),
         "true" if photo_archive.graphic else "false",
         archive_label,
     )

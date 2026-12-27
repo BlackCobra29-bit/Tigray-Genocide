@@ -103,7 +103,7 @@
                                   </td>
                                   <td>{% if victim.date_of_event %} {{ victim.date_of_event|date:"d-M-Y" }} {% else %} <i>Undated</i> {% endif %}</td>
                                   <td>{% if victim.remark %} {{ victim.remark }} {% else %} <i>Unknown</i> {% endif %}</td>
-                                  <td style="white-space: nowrap;"><a href="{{ victim.picture.url }}" target="_blank">Open in new tab</a></td>
+                                  <td style="white-space: nowrap;"><a href="{{ victim.picture_url }}" target="_blank">Open in new tab</a></td>
                                   <td>{{ victim.date_created|date:"d-M-Y" }}</td>
                                 </tr>
                                 {% endfor %}
@@ -145,7 +145,7 @@
                               </td>
                               <td style="white-space: nowrap;">{{ item.author.first_name }} {{ item.author.last_name }}</td>
                               <td>{{ item.title }}</td>
-                              <td style="white-space: nowrap;"><a href="{{ item.thumbnail.url }}" target="_blank">Open in new tab</a></td>
+                              <td style="white-space: nowrap;"><a href="{{ item.thumbnail_url }}" target="_blank">Open in new tab</a></td>
                               <td>{{ item.date_created|date:"d-M-Y" }}</td>
                             </tr>
                             {% endfor %}

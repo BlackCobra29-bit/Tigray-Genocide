@@ -73,8 +73,7 @@
 
               <div class="col-md-6">
                 Photo : <span class="required" style="color: #dc3545;">*</span> 
-                {{ form.photo }}
-                {{ form.photo.errors }}
+                {% include 'admin_templates/image_input.html' with field=form.photo only %}
               </div>
 
               <div class="col-md-12">
@@ -87,7 +86,7 @@
               <div class="form-group">
                 <div class="col-12 d-flex flex-wrap justify-content-center pt-4">
                   <button type="submit" class="btn btn-success">Update</button>
-                  {% include 'admin_templates/delete_button.html' with delete_route='delete-photo-archive' record_id=object.pk record_label=form.initial.location|default:'Photo archive' photo_location=form.initial.location preview_photo=form.initial.photo preview_graphic=form.initial.graphic only %}
+                  {% include 'admin_templates/delete_button.html' with delete_route='delete-photo-archive' record_id=object.pk record_label=form.initial.location|default:'Photo archive' photo_location=form.initial.location preview_photo=object.thumbnail_url preview_graphic=form.initial.graphic only %}
                 </div>
               </div>
 

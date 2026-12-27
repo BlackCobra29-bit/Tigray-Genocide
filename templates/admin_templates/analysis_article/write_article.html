@@ -138,7 +138,7 @@
                 <div class="col-md-12 col-sm-12 form-group">
                   <br>
                   Article Thumbnail: <span class="required" style="color: #dc3545;">*</span>
-                  {{ analysis_form.thumbnail }}
+                  {% include 'admin_templates/image_input.html' with field=analysis_form.thumbnail only %}
                 </div>
 
                 <div class="col-md-12 col-sm-12  form-group">

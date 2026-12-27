@@ -13,6 +13,13 @@ def _original_url(image_field):
         return ""
 
 
+def browser_image_url(image_field, width, height):
+    """Serve modern uploads as WebP in views that previously linked directly to files."""
+    if image_field and image_field.name.lower().endswith(('.avif', '.heic', '.heif', '.hif', '.avifs', '.heics', '.heifs')):
+        return get_optimized_image_url(image_field, width, height)
+    return _original_url(image_field)
+
+
 def get_optimized_image_url(
     image_field,
     max_width,
