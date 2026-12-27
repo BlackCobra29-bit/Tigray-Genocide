@@ -1,0 +1,23 @@
+.photo-archive-intro {
+  padding: 1rem clamp(1rem, 2vw, 1.5rem);
+  background: #f2f9f8;
+  border-inline-start: 4px solid var(--color-primary);
+  border-radius: 0.5rem;
+}
+
+.photo-archive-intro h1 {
+  color: #075f56;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.photo-archive-intro .bi {
+  color: var(--color-primary);
+  font-size: 1.25rem;
+}
+
+.photo-archive-intro p {
+  line-height: 1.65;
+  text-align: justify;
+  hyphens: auto;
+}

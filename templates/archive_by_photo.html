@@ -7,6 +7,7 @@
 
 {% block page_assets %}
   {% include 'public_partials/photo_share_assets.html' %}
+  <link href="{% static 'css/photo-archive-intro.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/glightbox/css/glightbox.min.css' %}" rel="stylesheet">
   <span hidden data-public-script="{% static 'vendor/glightbox/js/glightbox.min.js' %}"></span>
 {% endblock %}
@@ -26,8 +27,23 @@
     </nav>
   </div>
 
-  <section id="portfolio" class="portfolio sections-bg">
+  <section id="portfolio" class="portfolio sections-bg pt-3">
     <div class="container" data-aos="fade-up">
+      <div class="photo-archive-intro mb-4">
+        <h1 class="d-flex align-items-center gap-2">
+          <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+          About this photo archive
+        </h1>
+        <p class="mb-0">
+          This photo archive serves as a historical record of the genocidal war on Tigray and its impact on the people of Tigray.
+          The photographs document, among other things, civilian massacres and their aftermath, mass graves, airstrikes, artillery
+          shelling, civilian injuries, warfare in populated areas, the destruction and looting of civilian homes, property and
+          infrastructure, including schools and healthcare facilities, forced displacement, living conditions in camps for internally
+          displaced people (IDPs), the eviction of displaced families, the separation of children from their parents, violations of
+          children's rights, hunger and malnutrition, disruption of education, and the lack of access to food, clean water, healthcare,
+          shelter and other basic necessities.
+        </p>
+      </div>
       <div class="portfolio-isotope" data-portfolio-filter="*" data-portfolio-layout="masonry" data-portfolio-sort="original-order" data-aos="fade-up" data-aos-delay="100">
         <form
           class="victim-filters mb-4"
