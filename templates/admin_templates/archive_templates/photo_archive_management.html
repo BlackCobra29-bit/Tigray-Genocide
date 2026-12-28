@@ -36,7 +36,16 @@
     line-height: inherit;
   }
 
-  .photo-archive-management-table tr.child .archive-description {
+  .photo-archive-management-table .archive-categories {
+    display: block;
+    width: clamp(160px, 15vw, 250px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: inherit;
+  }
+
+  .photo-archive-management-table tr.child .archive-description,
+  .photo-archive-management-table tr.child .archive-categories {
     width: calc(100vw - 140px);
     max-width: 390px;
   }
@@ -119,6 +128,7 @@
                     <th>Action</th>
                     <th>View Image</th>
                     <th>Archive Description</th>
+                    <th>Category</th>
                     <th>Location</th>
                     <th>Date of Event</th>
                     <th>Shared By</th>
@@ -220,7 +230,7 @@
       deferRender: true,
       responsive: true,
       searchDelay: 250,
-      order: [[6, 'desc']],
+      order: [[7, 'desc']],
       language: {
         processing: '<img src="{% static 'img/Spinner-loading.gif' %}" class="admin-inline-loader" alt="Loading photo archives">'
       },
@@ -240,7 +250,7 @@
           searchable: false
         },
         {
-          targets: [4, 6],
+          targets: [5, 7],
           searchable: false
         }
       ],

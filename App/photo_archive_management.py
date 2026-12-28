@@ -1,19 +1,22 @@
+from django.db.models import Exists, OuterRef, Subquery
 from django.urls import reverse
 from django.utils.formats import date_format
 from django.utils.html import conditional_escape, format_html, urlize
 
-from .models import Photo_archive
+from .models import Photo_archive, PhotoCategory
 from .text_search import case_insensitive_contains
 
 
 MAX_PHOTO_ARCHIVE_TABLE_PAGE_SIZE = 100
+NO_CATEGORY = "Uncategorized"
 
 PHOTO_ARCHIVE_ORDER_FIELDS = {
     2: "description",
-    3: "location",
-    4: "date_of_event",
-    5: "author__last_name",
-    6: "date_created",
+    3: "first_category",
+    4: "location",
+    5: "date_of_event",
+    6: "author__last_name",
+    7: "date_created",
 }
 
 
@@ -44,9 +47,20 @@ def _base_photo_archive_queryset():
     )
 
 
+def _assigned_categories():
+    return PhotoCategory.objects.filter(photo_archive=OuterRef("pk"))
+
+
 def _search_photo_archive_queryset(queryset, search):
     if not search:
         return queryset
+
+    # A photo can have several matching categories but must only appear once.
+    category_match = Exists(
+        _assigned_categories().filter(case_insensitive_contains(search, "name"))
+    )
+    if search.casefold() in NO_CATEGORY.casefold():
+        category_match |= ~Exists(_assigned_categories())
 
     return queryset.filter(
         case_insensitive_contains(
@@ -56,14 +70,19 @@ def _search_photo_archive_queryset(queryset, search):
             "author__first_name",
             "author__last_name",
             "author__username",
-        )
+        ) | category_match
     )
 
 
 def _ordered_photo_archive_queryset(queryset, params):
-    order_column = _bounded_int(params.get("order[0][column]"), 6)
+    order_column = _bounded_int(params.get("order[0][column]"), 7)
     direction = "-" if params.get("order[0][dir]") == "desc" else ""
     order_field = PHOTO_ARCHIVE_ORDER_FIELDS.get(order_column)
+
+    if order_field == "first_category":
+        queryset = queryset.alias(
+            first_category=Subquery(_assigned_categories().values("name")[:1])
+        )
 
     if order_field:
         return queryset.order_by(
@@ -141,6 +160,7 @@ def _photo_archive_row(photo_archive):
         else format_html("<i>{}</i>", "Undated")
     )
 
+    categories = ", ".join(category.name for category in photo_archive.categories.all())
     return [
         _photo_archive_action(photo_archive),
         _photo_archive_preview(photo_archive),
@@ -149,6 +169,7 @@ def _photo_archive_row(photo_archive):
             nofollow=True,
             autoescape=True,
         ),
+        format_html('<span class="archive-categories">{}</span>', categories or NO_CATEGORY),
         location,
         date_of_event,
         conditional_escape(author_name),
@@ -179,7 +200,7 @@ def build_photo_archive_management_payload(request):
     photo_archives = _ordered_photo_archive_queryset(
         filtered_queryset,
         request.GET,
-    )[start : start + length]
+    )[start : start + length].prefetch_related("categories")
 
     return {
         "draw": draw,

@@ -10,7 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Administrator, Photo_archive, Tigray_woreda
+from .models import Administrator, Photo_archive, PhotoCategory, Tigray_woreda
 
 
 class PhotoArchiveManagementPerformanceTests(TestCase):
@@ -74,7 +74,7 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
             "draw": "4",
             "start": "0",
             "length": "10",
-            "order[0][column]": "6",
+            "order[0][column]": "7",
             "order[0][dir]": "desc",
             "search[value]": "",
         }
@@ -94,10 +94,10 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
         self.assertContains(response, "serverSide: true")
         self.assertContains(response, "<th>View Image</th>")
         self.assertEqual(
-            re.findall(r"<th>(.*?)</th>", response.content.decode())[2:6],
-            ["Archive Description", "Location", "Date of Event", "Shared By"],
+            re.findall(r"<th>(.*?)</th>", response.content.decode())[2:7],
+            ["Archive Description", "Category", "Location", "Date of Event", "Shared By"],
         )
-        self.assertContains(response, "order: [[6, 'desc']]")
+        self.assertContains(response, "order: [[7, 'desc']]")
         self.assertContains(response, "searchDelay: 250")
         self.assertContains(
             response,
@@ -183,25 +183,57 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
         )
         self.assertIn('data-delete-photo-graphic="true"', payload["data"][0][0])
         self.assertIn('data-delete-photo-graphic="false"', payload["data"][1][0])
-        self.assertEqual(len(payload["data"][0]), 7)
+        self.assertEqual(len(payload["data"][0]), 8)
         self.assertIn('data-photo-url="/media/photo_archive/photo-0.jpg"', payload["data"][0][1])
         self.assertIn('data-photo-url="/media/photo_archive/photo-1.jpg"', payload["data"][1][1])
         self.assertIn(
             "https://example.com/archive/0",
             payload["data"][0][2],
         )
-        self.assertEqual(payload["data"][0][5], "Archive Author 0")
+        self.assertIn("Uncategorized", payload["data"][0][3])
+        self.assertEqual(payload["data"][0][6], "Archive Author 0")
 
         sql = " ".join(query["sql"] for query in queries).lower()
         self.assertNotIn("`app_photo_archive`.`woreda_id`", sql)
-        self.assertLessEqual(len(queries), 4)
+        self.assertLessEqual(len(queries), 5)  # One category lookup for the whole page.
+
+    def test_search_lists_all_categories_without_repeating_photos(self):
+        photo = Photo_archive.objects.get(location="Photo archive location 07")
+        photo.categories.add(
+            PhotoCategory.objects.get(name="Civilian Injuries"),
+            PhotoCategory.objects.get(name="Civilian Killings and Massacres"),
+            PhotoCategory.objects.get(name="Refugees"),
+        )
+        url = reverse("photo-archive-management-data")
+        payload = self.client.get(url, self.table_params(**{"search[value]": "CIVILIAN"})).json()
+        self.assertEqual(payload["recordsFiltered"], 1)
+        self.assertEqual(len(payload["data"]), 1)
+        self.assertIn("Civilian Killings and Massacres, Civilian Injuries, Refugees", payload["data"][0][3])
+        unassigned = self.client.get(url, self.table_params(**{"search[value]": "uncategorized"}))
+        self.assertEqual(unassigned.json()["recordsFiltered"], 29)
+
+    def test_category_sort_uses_first_displayed_name_and_preserves_one_row_per_photo(self):
+        photo = Photo_archive.objects.get(location="Photo archive location 01")
+        photo.categories.add(PhotoCategory.objects.get(name="Refugees"))
+        other = Photo_archive.objects.get(location="Photo archive location 02")
+        other.categories.add(
+            PhotoCategory.objects.get(name="Civilian Injuries"),
+            PhotoCategory.objects.get(name="Separation of Families"),
+        )
+        response = self.client.get(
+            reverse("photo-archive-management-data"),
+            self.table_params(length="30", **{"order[0][column]": "3"}),
+        )
+        rows = response.json()["data"]
+        self.assertEqual(len(rows), 30)
+        self.assertEqual([row[4] for row in rows[:2]], [photo.location, other.location])
 
     def test_sorting_description_and_shared_by_uses_the_new_positions(self):
         long_description = "Zebra " * 100 + "end of description"
         Photo_archive.objects.filter(location="Photo archive location 07").update(
             description=long_description,
         )
-        for column, expected in (("2", long_description), ("5", "Archive Author 2")):
+        for column, expected in (("2", long_description), ("6", "Archive Author 2")):
             with self.subTest(column=column):
                 response = self.client.get(
                     reverse("photo-archive-management-data"),
@@ -221,7 +253,7 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
                 payload = response.json()
                 self.assertEqual(payload["recordsFiltered"], 1)
                 self.assertEqual(len(payload["data"]), 1)
-                self.assertEqual(payload["data"][0][3], "Photo archive location 07")
+                self.assertEqual(payload["data"][0][4], "Photo archive location 07")
 
     def test_preview_uses_public_display_image_and_escapes_location(self):
         Photo_archive.objects.filter(location="Photo archive location 00").update(
