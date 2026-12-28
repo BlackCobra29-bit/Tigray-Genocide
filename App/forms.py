@@ -250,7 +250,6 @@ class Photo_Archive_Form(forms.ModelForm):
       'categories': forms.SelectMultiple(attrs={
           'class': 'selectpicker form-control',
           'data-placeholder': 'Select one or more categories',
-          'data-close-on-select': 'false',
           'data-width': '100%',
       }),
       'graphic': forms.CheckboxInput(),
