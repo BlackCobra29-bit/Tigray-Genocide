@@ -10,3 +10,14 @@
   text-align: justify;
   hyphens: auto;
 }
+
+#archive-category + .select2-container .select2-selection--single {
+  height: auto;
+  min-height: 38px;
+}
+
+#archive-category + .select2-container .select2-selection__rendered {
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

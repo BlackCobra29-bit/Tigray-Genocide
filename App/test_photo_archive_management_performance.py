@@ -294,8 +294,8 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
         )
         self.assertContains(warm_response, 'data-delete-photo-graphic="true"')
         self.assertNotIn("/static/admin_static/datatable/", html)
-        self.assertNotIn("/static/js/select.js", html)
-        self.assertNotIn("/static/css/select.css", html)
+        self.assertEqual(html.count("/static/js/select.js"), 1)
+        self.assertEqual(html.count("/static/css/select.css"), 1)
         self.assertEqual(html.count("parsley.min.js"), 1)
         self.assertEqual(
             html.count(f'value="{self.woreda.woreda_name}"'),
@@ -306,7 +306,8 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
             f'value="{self.woreda.woreda_name}" selected',
         )
         self.assertLessEqual(len(asset_urls), 20)
-        self.assertLessEqual(len(warm_queries), 4)
+        # Load the category choices and the current photo's selections.
+        self.assertLessEqual(len(warm_queries), 6)
 
         warm_sql = " ".join(
             query["sql"] for query in warm_queries

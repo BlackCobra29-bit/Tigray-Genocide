@@ -40,13 +40,15 @@
           shelter and other basic necessities.
         </p>
       </div>
-      <div class="portfolio-isotope" data-portfolio-filter="*" data-portfolio-layout="masonry" data-portfolio-sort="original-order" data-aos="fade-up" data-aos-delay="100">
+      <div data-aos="fade-up" data-aos-delay="100">
         <form
           class="victim-filters mb-4"
           method="get"
           action="{% url 'archive-photo' %}"
+          hx-history="false"
           hx-boost="false"
           hx-get="{% url 'archive-photo' %}"
+          hx-sync="#portfolio:replace"
           hx-select=".photo-archive-fragment"
           hx-target="#photo-archive-results"
           hx-swap="innerHTML"
@@ -54,7 +56,16 @@
           hx-indicator="#page-shell-indicator"
         >
           <div class="row g-3 justify-content-center align-items-end">
-            <div class="col-md-8 col-lg-4">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="archive-category">Category</label>
+              <select class="form-select selectpicker" data-width="100%" name="category" id="archive-category" onchange="this.form.requestSubmit()">
+                <option value=""{% if not category %} selected{% endif %}>All Photographs</option>
+                {% for name in category_names %}
+                <option value="{{ name }}"{% if category == name %} selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
               <label class="form-label small fw-semibold" for="archive-woreda">Woreda</label>
               <select class="form-select selectpicker" data-width="100%" name="woreda" id="archive-woreda" onchange="this.form.requestSubmit()">
                 <option value="">All woredas</option>
@@ -64,22 +75,21 @@
               </select>
             </div>
             <div class="col-md-auto d-grid">
-              <button
-                class="btn btn-danger text-nowrap"
-                type="button"
-                data-reset-filters="true"
-                hx-get="{% url 'archive-photo' %}"
-                hx-select=".photo-archive-fragment"
-                hx-target="#photo-archive-results"
-                hx-swap="innerHTML"
-                hx-push-url="true"
-              ><span class="fas fa-sync-alt me-1" aria-hidden="true"></span> Reset Filters</button>
+              <a class="btn btn-danger text-nowrap"
+                 href="{% url 'archive-photo' %}"
+                 hx-boost="true"
+                 hx-select="#portfolio"
+                 hx-target="#portfolio"
+                 hx-swap="outerHTML settle:0ms"
+              ><span class="fas fa-sync-alt me-1" aria-hidden="true"></span> Reset Filters</a>
             </div>
+            <noscript><button type="submit" class="btn btn-dark">Apply filters</button></noscript>
           </div>
         </form>
 
         <div class="htmx-region">
-          <div id="photo-archive-results" class="htmx-region__content" hx-boost="false" hx-select=".photo-archive-fragment">
+          <div id="photo-archive-results" class="htmx-region__content" hx-boost="false"
+               hx-disinherit="hx-select" hx-push-url="false" hx-sync="#portfolio:drop">
             {% include 'public_partials/photo_archive_results.html' %}
           </div>
           <div class="htmx-region__skeleton" aria-hidden="true">

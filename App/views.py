@@ -6,6 +6,7 @@ from django.conf import settings
 from django.templatetags.static import static
 from django.http import Http404, HttpResponse
 from datetime import datetime
+from django.db import transaction
 from django.db.models import Sum, Count
 # end of block
 from django.shortcuts import render, redirect
@@ -18,7 +19,7 @@ from .models import Civilian_victims
 from .models import Analysis_articles
 from .models import Article_comments
 from .models import Webinar
-from .models import Photo_archive
+from .models import Photo_archive, PhotoCategory
 from .models import Video_archive
 from .models import Administrator
 from .models import Tigray_woreda
@@ -922,7 +923,12 @@ def View_webinar_discussion(request, id):
 @never_cache
 def Archive_photo(request):
     woreda = get_public_woreda(request)
+    category = request.GET.get('category', '').strip()
+    if category == 'All Photographs':
+        category = ''
     photo_archives = get_photo_archive_queryset()
+    if category:
+        photo_archives = photo_archives.filter(categories__name=category)
     if woreda:
         photo_archives = photo_archives.filter(woreda_id=woreda)
     page = paginate_request_queryset(request, photo_archives, PUBLIC_ARCHIVE_PAGE_SIZE)
@@ -931,7 +937,9 @@ def Archive_photo(request):
         'page': page,
         'filtered_count': page.paginator.count,
         'woreda': woreda,
-        'next_querystring': build_querystring(request, page=page.next_page_number()) if page.has_next() else '',
+        'next_querystring': build_querystring(
+            request, category=category, page=page.next_page_number(), append=None,
+        ) if page.has_next() else '',
     }
     # HTMX must fetch the full page when edit links prevent a history snapshot.
     if is_partial_request(request) and request.headers.get('HX-History-Restore-Request') != 'true':
@@ -940,6 +948,10 @@ def Archive_photo(request):
         return render(request, 'public_partials/photo_archive_results.html', context)
 
     context['woreda_list'] = get_public_woredas()
+    context['category'] = category
+    context['category_names'] = PhotoCategory.objects.exclude(
+        name='All Photographs',
+    ).values_list('name', flat=True)
     return render(request, 'archive_by_photo.html', context)
     
 
@@ -1925,7 +1937,12 @@ def Archive_create_photo(request):
         if photo_archive_form.is_valid():
             archive_model = photo_archive_form.save(commit=False)
             archive_model.author = request.user
-            archive_model.save()
+            if photo_archive_form.cleaned_data['categories']:
+                with transaction.atomic():
+                    archive_model.save()
+                    photo_archive_form.save_m2m()
+            else:
+                archive_model.save()
             messages.success(
                 request, 'New photo archive shared successfully...')
             return redirect('add-photo-archive')
@@ -1989,6 +2006,10 @@ class Update_photo_archive(
     model = Photo_archive
     form_class = Photo_Archive_Form
     success_message = 'Photo Archive updated successfully'
+
+    @transaction.atomic
+    def form_valid(self, form):
+        return super().form_valid(form)
 
     def test_func(self):
         return self.request.user.is_superuser

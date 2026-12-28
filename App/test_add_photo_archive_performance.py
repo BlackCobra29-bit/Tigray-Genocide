@@ -15,7 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from .homepage import HOMEPAGE_SUMMARY_CACHE_KEY
-from .models import Administrator, Photo_archive, Tigray_woreda
+from .models import Administrator, Photo_archive, PhotoCategory, Tigray_woreda
 
 
 class AddPhotoArchivePerformanceTests(TestCase):
@@ -94,12 +94,47 @@ class AddPhotoArchivePerformanceTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("/static/admin_static/datatable/", html)
-        self.assertNotIn("/static/js/select.js", html)
-        self.assertNotIn("/static/css/select.css", html)
+        self.assertEqual(html.count("/static/js/select.js"), 1)
+        self.assertEqual(html.count("/static/css/select.css"), 1)
+        self.assertContains(response, 'name="categories"')
+        self.assertContains(response, 'multiple')
         self.assertEqual(html.count("parsley.min.js"), 1)
         self.assertContains(response, 'enctype="multipart/form-data"')
         self.assertLessEqual(len(asset_urls), 20)
         self.assertLess(len(response.content), 40_000)
+
+    def test_categories_can_be_selected_edited_and_cleared(self):
+        categories = list(PhotoCategory.objects.all())
+        self.assertEqual(len(categories), 22)
+        self.assertEqual(categories[0].name, "All Photographs")
+        self.assertEqual(categories[-1].name, "Other War-Related Evidence")
+        selected = [categories[1], categories[3]]
+        payload = self.build_payload()
+        payload["categories"] = [category.pk for category in selected]
+        response = self.client.post(reverse("add-photo-archive"), payload)
+        self.assertEqual(response.status_code, 302)
+        archive = Photo_archive.objects.get()
+        self.assertEqual(list(archive.categories.all()), selected)
+
+        url = reverse("update-photo-archive", args=[archive.pk])
+        response = self.client.get(url)
+        for category in selected:
+            self.assertContains(response, f'value="{category.pk}" selected>{category.name}</option>')
+
+        payload.pop("photo")
+        payload["categories"] = [categories[-1].pk]
+        self.assertEqual(self.client.post(url, payload).status_code, 302)
+        self.assertEqual(list(archive.categories.all()), [categories[-1]])
+        payload.pop("categories")
+        self.assertEqual(self.client.post(url, payload).status_code, 302)
+        self.assertFalse(archive.categories.exists())
+
+    def test_unknown_category_is_rejected(self):
+        payload = self.build_payload()
+        payload["categories"] = ["-1"]
+        response = self.client.post(reverse("add-photo-archive"), payload)
+        self.assertIn("categories", response.context["photo_archive_form"].errors)
+        self.assertFalse(Photo_archive.objects.exists())
 
     def test_woreda_options_are_rendered_from_the_cached_name_list(self):
         response = self.client.get(reverse("add-photo-archive"))
@@ -123,8 +158,9 @@ class AddPhotoArchivePerformanceTests(TestCase):
 
         self.assertEqual(cold_response.status_code, 200)
         self.assertEqual(warm_response.status_code, 200)
-        self.assertLessEqual(len(cold_queries), 6)
-        self.assertLessEqual(len(warm_queries), 3)
+        # One query loads all category choices, regardless of the number of options.
+        self.assertLessEqual(len(cold_queries), 7)
+        self.assertLessEqual(len(warm_queries), 4)
 
         warm_sql = " ".join(query["sql"] for query in warm_queries).upper()
         self.assertNotIn("COUNT(", warm_sql)
@@ -163,18 +199,21 @@ class AddPhotoArchivePerformanceTests(TestCase):
         self.assertIsNone(cache.get(HOMEPAGE_SUMMARY_CACHE_KEY))
 
     def test_invalid_submission_preserves_values_and_displays_errors(self):
+        category = PhotoCategory.objects.get(name="Refugees")
         response = self.client.post(
             reverse("add-photo-archive"),
             {
                 "location": "Preserved Photo Location",
                 "woreda": self.second_woreda.woreda_name,
                 "description": "Preserved description",
+                "categories": [category.pk],
             },
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'value="Preserved Photo Location"')
         self.assertContains(response, "Preserved description")
+        self.assertContains(response, f'value="{category.pk}" selected>Refugees</option>')
         self.assertContains(
             response,
             f'value="{self.second_woreda.woreda_name}" selected',

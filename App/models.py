@@ -207,6 +207,17 @@ class Webinar(models.Model):
     def __str__(self):
         return f'{self.webinar_title} comment'
 
+class PhotoCategory(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name_plural = "Photo categories"
+
+    def __str__(self):
+        return self.name
+
+
 class Photo_archive(models.Model):
     id = Char32UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     author = models.ForeignKey(User, null=True, on_delete=models.DO_NOTHING)
@@ -215,6 +226,7 @@ class Photo_archive(models.Model):
     date_of_event = models.DateField(null=True, blank=True)
     description = models.TextField()
     photo = models.ImageField(upload_to = 'photo_archive')
+    categories = models.ManyToManyField(PhotoCategory, verbose_name="Category", blank=True)
     graphic = models.BooleanField(default=False)
     date_created = models.DateTimeField(default=timezone.now)
 

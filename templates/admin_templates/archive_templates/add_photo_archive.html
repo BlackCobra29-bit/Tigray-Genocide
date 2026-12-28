@@ -2,8 +2,6 @@
 
 {% block admin_table_head_assets %}{% endblock admin_table_head_assets %}
 {% block admin_table_scripts %}{% endblock admin_table_scripts %}
-{% block admin_form_control_head_assets %}{% endblock admin_form_control_head_assets %}
-{% block admin_form_control_scripts %}{% endblock admin_form_control_scripts %}
 
 {% block admin_page_content %}
 
@@ -49,7 +47,7 @@
               <div class="col-md-6 col-sm-12  form-group">
                 Woreda : <span class="required" style="color: #dc3545;">*</span>
                 {% with selected_woreda=photo_archive_form.woreda.value %}
-                <select class="selectpicker form-control" name="woreda" required>
+                <select class="form-control" name="woreda" required>
                   <option value="" {% if not selected_woreda %}selected{% endif %} disabled></option>
                   {% for woreda_name in woreda_list %}
                     <option value="{{ woreda_name }}"{% if selected_woreda == woreda_name %} selected{% endif %}>{{ woreda_name }}</option>
@@ -75,6 +73,8 @@
                 Photo : <span class="required" style="color: #dc3545;">*</span> 
                 {% include 'admin_templates/image_input.html' with field=photo_archive_form.photo only %}
               </div>
+
+              {% include 'admin_templates/archive_templates/photo_categories.html' with field=photo_archive_form.categories only %}
 
               <div class="col-md-12 form-group">
                 <br>

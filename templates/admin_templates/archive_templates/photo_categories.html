@@ -1,0 +1,30 @@
+<style>
+  .photo-categories .select2-selection--multiple {
+    border-color: #ced4da;
+    padding: 2px 5px;
+  }
+  .photo-categories .select2-container--focus .select2-selection--multiple {
+    border-color: #1abb9c;
+  }
+  .photo-categories .select2-selection--multiple .select2-selection__choice {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 4px;
+    background: #e8f5f2;
+    color: #20574e;
+  }
+  .photo-categories .select2-selection--multiple .select2-selection__choice__remove {
+    color: inherit;
+    margin-right: 6px;
+  }
+  .photo-categories .select2-search--inline,
+  .photo-categories .select2-search__field {
+    max-width: 100%;
+  }
+</style>
+<div class="col-md-6 col-sm-12 form-group photo-categories">
+  <label for="{{ field.id_for_label }}" class="mb-0">Category (<i>optional</i>)</label>
+  {{ field }}
+  {{ field.errors }}
+</div>

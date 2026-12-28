@@ -15,7 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.html import strip_tags
 
-from .models import Civilian_victims, Photo_archive, Tigray_woreda, Unverified_civilian
+from .models import Civilian_victims, Photo_archive, PhotoCategory, Tigray_woreda, Unverified_civilian
 
 
 class VictimProfileSharingTests(TestCase):
@@ -635,13 +635,12 @@ class PhotoArchivePerformanceTests(TestCase):
                     if user == superuser:
                         self.assertIn('no-store', response['Cache-Control'])
                         self.assertContains(response, 'bi-pencil-fill', count=30)
-                        self.assertContains(response, 'hx-history="false"', count=30)
                     else:
                         self.assertNotContains(response, 'bi-pencil-fill')
                     for item in response.context['page']:
                         url = reverse('update-photo-archive', args=[item.pk])
                         if user == superuser:
-                            self.assertContains(response, f'href="{url}" hx-boost="false"', count=1)
+                            self.assertContains(response, f'href="{url}" hx-boost="false" hx-history="false"', count=1)
                         else:
                             self.assertNotContains(response, url)
 
@@ -696,7 +695,57 @@ class PhotoArchivePerformanceTests(TestCase):
         html = response.content.decode()
         self.assertLess(html.index('class="photo-share"'), html.index('class="photo-caption"'))
         self.assertNotContains(response, 'photo-share__label')
-        self.assertLessEqual(len(queries), 3)
+        self.assertContains(response, '<option value="" selected>All Photographs</option>', count=1)
+        self.assertContains(response, 'All Photographs', count=1)
+        self.assertContains(response, 'Civilian Killings and Massacres')
+        self.assertLessEqual(len(queries), 4)  # Count, page, woredas and category options.
+
+    def test_category_combines_with_woreda_and_all_includes_untagged_photos(self):
+        url = reverse('archive-photo')
+        selected = Photo_archive.objects.get(location='Archive Location 01')
+        other = Photo_archive.objects.get(location='Archive Location 02')
+        other.woreda = None
+        other.save(update_fields=['woreda'])
+        category = PhotoCategory.objects.get(name='Forced Displacement')
+        selected.categories.add(category, PhotoCategory.objects.get(name='Refugees'))
+        other.categories.add(category)
+
+        response = self.client.get(url, {'category': category.name})
+        self.assertContains(response, 'value="Forced Displacement" selected')
+        self.assertEqual(response.context['filtered_count'], 2)
+        response = self.client.get(
+            url, {'category': category.name, 'woreda': selected.woreda_id},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(list(response.context['page']), [selected])
+        self.assertTemplateUsed(response, 'public_partials/photo_archive_results.html')
+        for value in ('', 'All Photographs'):
+            response = self.client.get(url, {'category': value})
+            self.assertEqual(response.context['filtered_count'], 64)
+
+    def test_filtered_load_more_preserves_both_filters_without_duplicates(self):
+        category = PhotoCategory.objects.get(name='Civilian Injuries')
+        category.photo_archive_set.add(*Photo_archive.objects.all()[:62])
+        params = {'category': category.name, 'woreda': 'Archive Test Woreda'}
+        url = reverse('archive-photo')
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(url, {**params, 'page': 2, 'append': 1}, HTTP_HX_REQUEST='true')
+        self.assertTemplateUsed(response, 'public_partials/photo_archive_batch.html')
+        self.assertEqual(response.context['filtered_count'], 62)
+        self.assertEqual(len(response.context['page']), 30)
+        self.assertContains(response, 'category=Civilian+Injuries')
+        self.assertContains(response, 'woreda=Archive+Test+Woreda')
+        self.assertContains(response, 'append=1', count=1)
+        self.assertLessEqual(len(queries), 2)
+
+    def test_empty_category_stays_selected_on_history_restore(self):
+        response = self.client.get(
+            reverse('archive-photo'), {'category': 'Refugees'},
+            headers={'HX-Request': 'true', 'HX-History-Restore-Request': 'true'},
+        )
+        self.assertContains(response, 'value="Refugees" selected')
+        self.assertContains(response, 'No photo archives found')
+        self.assertNotContains(response, 'Load More')
 
     def test_htmx_load_more_returns_batch_fragment_in_two_queries(self):
         with CaptureQueriesContext(connection) as queries:

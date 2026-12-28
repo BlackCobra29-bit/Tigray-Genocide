@@ -240,13 +240,19 @@ class Approve_Analysis_Form(forms.ModelForm):
 class Photo_Archive_Form(forms.ModelForm):
   class Meta:
     model = Photo_archive
-    fields = ['location', 'woreda', 'date_of_event', 'description', 'photo', 'graphic']
+    fields = ['location', 'woreda', 'date_of_event', 'description', 'photo', 'categories', 'graphic']
     widgets = {
       'location': forms.TextInput(attrs={'class': 'form-control'}),
       'woreda': forms.Select(attrs={'class': 'selectpicker form-control'}),
       'date_of_event': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
       'description': forms.Textarea(attrs={'class': 'form-control', 'rows': '3'}),
       'photo': ImageUploadInput(),
+      'categories': forms.SelectMultiple(attrs={
+          'class': 'selectpicker form-control',
+          'data-placeholder': 'Select one or more categories',
+          'data-close-on-select': 'false',
+          'data-width': '100%',
+      }),
       'graphic': forms.CheckboxInput(),
     }
 

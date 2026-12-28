@@ -150,6 +150,7 @@ class PhotoArchiveResource(resources.ModelResource):
 @admin.register(Photo_archive)
 class PhotoArchiveAdmin(ImageUploadAdminMixin, ImportExportModelAdmin):
     resource_class = PhotoArchiveResource
+    filter_horizontal = ("categories",)
 
     list_display = (
         "location",
@@ -179,6 +180,7 @@ class PhotoArchiveAdmin(ImageUploadAdminMixin, ImportExportModelAdmin):
         "woreda",
         "date_of_event",
         "description",
+        "categories",
         "photo",
         "photo_preview",
         "graphic",
