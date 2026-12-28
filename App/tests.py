@@ -15,7 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.html import strip_tags
 
-from .models import Civilian_victims, Photo_archive, PhotoCategory, Tigray_woreda, Unverified_civilian
+from .models import Administrator, Civilian_victims, Photo_archive, PhotoCategory, Tigray_woreda, Unverified_civilian
 
 
 class VictimProfileSharingTests(TestCase):
@@ -211,6 +211,55 @@ class CivilianVictimsByPhotoTests(TestCase):
         self.assertContains(response, 'Load More')
         self.assertContains(response, 'htmx.org@1.9.12')
         self.assertLessEqual(len(queries), 4)
+
+    def test_gallery_edit_links_match_civilian_update_permissions(self):
+        gallery = reverse('civilian-victim-photo-page')
+        users = get_user_model().objects
+        superuser = users.create_superuser(username='victim-superuser')
+        editor = users.create_user(username='victim-editor')
+        Administrator.objects.create(user=editor, civilian_role=True)
+        staff = users.create_user(username='other-staff', is_staff=True)
+        Administrator.objects.create(user=staff, analysis_role=True)
+        regular = users.create_user(username='visitor')
+
+        for user in (superuser, editor, staff, regular, None):
+            if user is None:
+                self.client.logout()
+            else:
+                self.client.force_login(user)
+            can_edit = user in (superuser, editor)
+            for params, headers in (
+                ({}, {}),
+                ({'q': 'Photo Victim 01'}, {'HX-Request': 'true'}),
+                ({'page': 2, 'append': 1}, {'HX-Request': 'true'}),
+            ):
+                with self.subTest(user=user, params=params):
+                    response = self.client.get(gallery, params, headers=headers)
+                    self.assertIn('no-store', response['Cache-Control'])
+                    victims = response.context['page']
+                    self.assertTrue(victims)
+                    self.assertContains(response, 'bi-pencil-fill', count=len(victims) if can_edit else 0)
+                    for victim in victims:
+                        detail = reverse('view-victim-info', args=[victim.pk])
+                        edit = reverse('update-civilian-victim', args=[victim.pk])
+                        self.assertContains(response, f'href="{detail}"')
+                        if can_edit:
+                            self.assertContains(response, f'href="{edit}" hx-boost="false" hx-history="false"', count=1)
+                            if 'q' in params:
+                                self.assertEqual(self.client.get(edit).context['object'], victim)
+                        else:
+                            self.assertNotContains(response, edit)
+
+    def test_gallery_history_restore_after_logout_returns_full_public_page(self):
+        gallery = reverse('civilian-victim-photo-page')
+        self.client.force_login(get_user_model().objects.create_superuser(username='victim-editor'))
+        self.assertContains(self.client.get(gallery), 'bi-pencil-fill')
+        self.client.logout()
+        response = self.client.get(
+            gallery, headers={'HX-Request': 'true', 'HX-History-Restore-Request': 'true'},
+        )
+        self.assertTemplateUsed(response, 'civilin_vicitm_photo_page.html')
+        self.assertNotContains(response, 'bi-pencil-fill')
 
     def test_event_date_range_combines_with_name_and_woreda(self):
         response = self.client.get(

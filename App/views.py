@@ -642,6 +642,16 @@ def civilian_victims_by_name(request):
         partial_template='public_partials/civilian_victim_results.html',
     )
 
+def can_edit_civilian_victims(user):
+    if not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    administrator = getattr(user, 'administrator', None)
+    return bool(administrator and administrator.civilian_role)
+
+
+@never_cache
 def Civilian_victim_photo_page(request):
     filtered_queryset = filter_verified_victims(get_victim_photo_queryset(), request)
     date_filters = VictimPhotoDateFilters(request.GET)
@@ -659,6 +669,7 @@ def Civilian_victim_photo_page(request):
         'page_obj': page_obj,
         'page': page_obj,
         'civilian_queryset': page_obj.object_list,
+        'can_edit_victims': can_edit_civilian_victims(request.user),
         'filtered_count': filtered_count,
         'woreda_list': get_public_woredas(),
         'atrocity_options': PUBLIC_ATROCITY_OPTIONS,
@@ -672,14 +683,11 @@ def Civilian_victim_photo_page(request):
         },
         'next_querystring': build_querystring(request, page=page_obj.next_page_number()) if page_obj.has_next() else '',
     }
-    if dates_valid and is_partial_request(request) and (request.GET.get('append') == '1' or request.GET.get('page')):
-        return render(request, 'public_partials/victim_photo_batch.html', context)
-    return render_public_response(
-        request,
-        'civilin_vicitm_photo_page.html',
-        context,
-        partial_template='public_partials/victim_photo_grid.html',
-    )
+    if is_partial_request(request) and request.headers.get('HX-History-Restore-Request') != 'true':
+        if dates_valid and (request.GET.get('append') == '1' or request.GET.get('page')):
+            return render(request, 'public_partials/victim_photo_batch.html', context)
+        return render(request, 'public_partials/victim_photo_grid.html', context)
+    return render(request, 'civilin_vicitm_photo_page.html', context)
     
 # a method view to search a specfic civilian victim
 def Search_civilian(request):
@@ -1385,16 +1393,7 @@ class Update_Civilian_Victim(
     success_message = 'Civilian victim informatiom updated successfully'
 
     def test_func(self):
-        self.administrator = Administrator.objects.filter(
-            user=self.request.user,
-        ).first()
-        if self.administrator is not None:
-            self.request.user._state.fields_cache[
-                'administrator'
-            ] = self.administrator
-        return self.request.user.is_superuser or bool(
-            self.administrator and self.administrator.civilian_role
-        )
+        return can_edit_civilian_victims(self.request.user)
 
     def get_queryset(self):
         return super().get_queryset().select_related('woreda')
@@ -1407,7 +1406,7 @@ class Update_Civilian_Victim(
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['Administrator'] = self.administrator
+        context['Administrator'] = getattr(self.request.user, 'administrator', None)
         context['pending_count'] = get_admin_pending_count()
         return context
 
