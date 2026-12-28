@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -73,7 +74,7 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
             "draw": "4",
             "start": "0",
             "length": "10",
-            "order[0][column]": "5",
+            "order[0][column]": "6",
             "order[0][dir]": "desc",
             "search[value]": "",
         }
@@ -91,6 +92,12 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
             'id="photo-archive-management-table"',
         )
         self.assertContains(response, "serverSide: true")
+        self.assertContains(response, "<th>View Image</th>")
+        self.assertEqual(
+            re.findall(r"<th>(.*?)</th>", response.content.decode())[2:6],
+            ["Archive Description", "Location", "Date of Event", "Shared By"],
+        )
+        self.assertContains(response, "order: [[6, 'desc']]")
         self.assertContains(response, "searchDelay: 250")
         self.assertContains(
             response,
@@ -133,7 +140,9 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
         self.assertNotIn("pdfmake.min.js", html)
         self.assertNotIn("vfs_fonts.js", html)
         self.assertIn("dataTables.responsive.min.js", html)
-        self.assertLessEqual(len(asset_urls), 23)
+        self.assertIn("/static/vendor/glightbox/css/glightbox.min.css", asset_urls)
+        self.assertIn("/static/vendor/glightbox/js/glightbox.min.js", asset_urls)
+        self.assertLessEqual(len(asset_urls), 24)
 
     def test_pending_count_is_reused_from_cache(self):
         self.client.get(reverse("manage-photo-archive"))
@@ -174,14 +183,31 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
         )
         self.assertIn('data-delete-photo-graphic="true"', payload["data"][0][0])
         self.assertIn('data-delete-photo-graphic="false"', payload["data"][1][0])
+        self.assertEqual(len(payload["data"][0]), 7)
+        self.assertIn('data-photo-url="/media/photo_archive/photo-0.jpg"', payload["data"][0][1])
+        self.assertIn('data-photo-url="/media/photo_archive/photo-1.jpg"', payload["data"][1][1])
         self.assertIn(
             "https://example.com/archive/0",
-            payload["data"][0][4],
+            payload["data"][0][2],
         )
+        self.assertEqual(payload["data"][0][5], "Archive Author 0")
 
         sql = " ".join(query["sql"] for query in queries).lower()
         self.assertNotIn("`app_photo_archive`.`woreda_id`", sql)
         self.assertLessEqual(len(queries), 4)
+
+    def test_sorting_description_and_shared_by_uses_the_new_positions(self):
+        long_description = "Zebra " * 100 + "end of description"
+        Photo_archive.objects.filter(location="Photo archive location 07").update(
+            description=long_description,
+        )
+        for column, expected in (("2", long_description), ("5", "Archive Author 2")):
+            with self.subTest(column=column):
+                response = self.client.get(
+                    reverse("photo-archive-management-data"),
+                    self.table_params(length="1", **{"order[0][column]": column}),
+                )
+                self.assertEqual(response.json()["data"][0][int(column)], expected)
 
     def test_data_endpoint_searches_and_caps_page_size(self):
         for search in ("location 07", "LOCATION 07", "lOcAtIoN 07"):
@@ -195,7 +221,22 @@ class PhotoArchiveManagementPerformanceTests(TestCase):
                 payload = response.json()
                 self.assertEqual(payload["recordsFiltered"], 1)
                 self.assertEqual(len(payload["data"]), 1)
-                self.assertEqual(payload["data"][0][2], "Photo archive location 07")
+                self.assertEqual(payload["data"][0][3], "Photo archive location 07")
+
+    def test_preview_uses_public_display_image_and_escapes_location(self):
+        Photo_archive.objects.filter(location="Photo archive location 00").update(
+            location='Site "A" <east>',
+        )
+        with patch.object(Photo_archive, "display_url", return_value="/media/large.webp"):
+            response = self.client.get(
+                reverse("photo-archive-management-data"),
+                self.table_params(length="1"),
+            )
+
+        preview = response.json()["data"][0][1]
+        self.assertIn('data-photo-url="/media/large.webp"', preview)
+        self.assertIn('data-photo-alt="Site &quot;A&quot; &lt;east&gt;"', preview)
+        self.assertNotIn("<img", preview)
 
     def test_delete_is_post_only_and_uses_inline_endpoint(self):
         photo_archive = Photo_archive.objects.get(

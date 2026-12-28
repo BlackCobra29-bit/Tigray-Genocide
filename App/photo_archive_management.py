@@ -9,11 +9,11 @@ from .text_search import case_insensitive_contains
 MAX_PHOTO_ARCHIVE_TABLE_PAGE_SIZE = 100
 
 PHOTO_ARCHIVE_ORDER_FIELDS = {
-    1: "author__last_name",
-    2: "location",
-    3: "date_of_event",
-    4: "description",
-    5: "date_created",
+    2: "description",
+    3: "location",
+    4: "date_of_event",
+    5: "author__last_name",
+    6: "date_created",
 }
 
 
@@ -61,7 +61,7 @@ def _search_photo_archive_queryset(queryset, search):
 
 
 def _ordered_photo_archive_queryset(queryset, params):
-    order_column = _bounded_int(params.get("order[0][column]"), 5)
+    order_column = _bounded_int(params.get("order[0][column]"), 6)
     direction = "-" if params.get("order[0][dir]") == "desc" else ""
     order_field = PHOTO_ARCHIVE_ORDER_FIELDS.get(order_column)
 
@@ -98,6 +98,25 @@ def _photo_archive_action(photo_archive):
     )
 
 
+def _photo_archive_preview(photo_archive):
+    url = photo_archive.display_url()
+    if not url:
+        return "Unavailable"
+
+    label = photo_archive.location or "Archive photo"
+    return format_html(
+        '<button type="button" class="btn btn-link photo-archive-preview" '
+        'data-photo-url="{}" data-photo-alt="{}" aria-haspopup="dialog" '
+        'aria-label="View image: {}{}" title="{}">'
+        '<i class="bi bi-eye" aria-hidden="true"></i> View</button>',
+        url,
+        label,
+        label,
+        " (graphic content)" if photo_archive.graphic else "",
+        "View graphic image" if photo_archive.graphic else "View image",
+    )
+
+
 def _photo_archive_row(photo_archive):
     if photo_archive.author:
         author_name = " ".join(
@@ -124,14 +143,15 @@ def _photo_archive_row(photo_archive):
 
     return [
         _photo_archive_action(photo_archive),
-        conditional_escape(author_name),
-        location,
-        date_of_event,
+        _photo_archive_preview(photo_archive),
         urlize(
             photo_archive.description or "",
             nofollow=True,
             autoescape=True,
         ),
+        location,
+        date_of_event,
+        conditional_escape(author_name),
         date_format(photo_archive.date_created, "F d, Y"),
     ]
 
