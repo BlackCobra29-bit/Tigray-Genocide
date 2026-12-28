@@ -19,14 +19,7 @@
         <h4 style="font-size: 12px; font-family: interstate,sans-serif; font-weight: 700; color: #003b63; line-height: 1.35; margin: 20px 0 0; text-align: center;">{{ victim.full_name.title }}</h4>
       </div>
     </a>
-    {% if can_edit_victims %}
-      <a href="{% url 'update-civilian-victim' victim.pk %}" hx-boost="false" hx-history="false"
-         class="btn btn-light rounded-circle shadow-sm position-absolute top-0 end-0 m-4 d-inline-flex align-items-center justify-content-center"
-         style="z-index: 2; width: 2.5rem; height: 2.5rem;"
-         title="Edit civilian victim" aria-label="Edit civilian victim: {{ victim.full_name }}">
-        <i class="bi bi-pencil-fill" aria-hidden="true"></i>
-      </a>
-    {% endif %}
+    {% include 'public_partials/victim_photo_edit_link.html' %}
   </div>
 </div>
 {% empty %}

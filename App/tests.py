@@ -212,7 +212,7 @@ class CivilianVictimsByPhotoTests(TestCase):
         self.assertContains(response, 'htmx.org@1.9.12')
         self.assertLessEqual(len(queries), 4)
 
-    def test_gallery_edit_links_match_civilian_update_permissions(self):
+    def test_only_signed_in_superusers_receive_victim_gallery_edit_links(self):
         gallery = reverse('civilian-victim-photo-page')
         users = get_user_model().objects
         superuser = users.create_superuser(username='victim-superuser')
@@ -227,7 +227,7 @@ class CivilianVictimsByPhotoTests(TestCase):
                 self.client.logout()
             else:
                 self.client.force_login(user)
-            can_edit = user in (superuser, editor)
+            show_edit_links = user == superuser
             for params, headers in (
                 ({}, {}),
                 ({'q': 'Photo Victim 01'}, {'HX-Request': 'true'}),
@@ -238,17 +238,17 @@ class CivilianVictimsByPhotoTests(TestCase):
                     self.assertIn('no-store', response['Cache-Control'])
                     victims = response.context['page']
                     self.assertTrue(victims)
-                    self.assertContains(response, 'bi-pencil-fill', count=len(victims) if can_edit else 0)
+                    self.assertContains(response, 'bi-pencil-fill', count=len(victims) if show_edit_links else 0)
                     for victim in victims:
                         detail = reverse('view-victim-info', args=[victim.pk])
                         edit = reverse('update-civilian-victim', args=[victim.pk])
                         self.assertContains(response, f'href="{detail}"')
-                        if can_edit:
+                        if show_edit_links:
                             self.assertContains(response, f'href="{edit}" hx-boost="false" hx-history="false"', count=1)
-                            if 'q' in params:
-                                self.assertEqual(self.client.get(edit).context['object'], victim)
                         else:
                             self.assertNotContains(response, edit)
+                        if 'q' in params and user in (superuser, editor):
+                            self.assertEqual(self.client.get(edit).context['object'], victim)
 
     def test_gallery_history_restore_after_logout_returns_full_public_page(self):
         gallery = reverse('civilian-victim-photo-page')
@@ -699,6 +699,15 @@ class PhotoArchivePerformanceTests(TestCase):
         users = get_user_model().objects
         superuser = users.create_user(username='homepage-editor', is_staff=True, is_superuser=True)
         staff = users.create_user(username='homepage-staff', is_staff=True)
+        Administrator.objects.create(user=staff, civilian_role=True)
+        victims = Civilian_victims.objects.bulk_create([
+            Civilian_victims(
+                full_name=f'Homepage Victim {index}', gender='Female', zone='Test Zone',
+                picture=f'civilian_victims_pic/homepage-{index}.jpg', approval=True,
+                perpetrator='Killed by Eritrean forces',
+            )
+            for index in range(2)
+        ])
 
         for warm_cache in (False, True):
             with self.subTest(warm_cache=warm_cache):
@@ -708,11 +717,15 @@ class PhotoArchivePerformanceTests(TestCase):
                 self.client.force_login(superuser)
                 response = self.client.get(homepage)
                 self.assertIn('no-store', response['Cache-Control'])
-                self.assertContains(response, 'bi-pencil-fill', count=12)
+                self.assertContains(response, 'bi-pencil-fill', count=12 + len(victims))
                 links = [reverse('update-photo-archive', args=[item.pk])
                          for item in response.context['photo_archives']]
+                links.extend(reverse('update-civilian-victim', args=[victim.pk]) for victim in victims)
+                for victim in victims:
+                    profile = reverse('view-victim-info', args=[victim.pk])
+                    self.assertContains(response, f'href="{profile}"')
                 for link in links:
-                    self.assertContains(response, f'href="{link}" hx-boost="false"', count=1)
+                    self.assertContains(response, f'href="{link}" hx-boost="false" hx-history="false"', count=1)
 
                 self.client.logout()
                 public = self.client.get(homepage)
@@ -772,16 +785,73 @@ class PhotoArchivePerformanceTests(TestCase):
             response = self.client.get(url, {'category': value})
             self.assertEqual(response.context['filtered_count'], 64)
 
-    def test_filtered_load_more_preserves_both_filters_without_duplicates(self):
+    def test_keyword_matches_public_photo_fields_without_duplicate_results(self):
+        photo = Photo_archive.objects.get(location='Archive Location 01')
+        photo.categories.add(
+            PhotoCategory.objects.create(name='School buildings'),
+            PhotoCategory.objects.create(name='School grounds'),
+        )
+        url = reverse('archive-photo')
+        for query in ('DESCRIPTION 01', 'Location 01', 'sChOoL'):
+            with self.subTest(query=query):
+                response = self.client.get(url, {'q': f'  {query}  '})
+                self.assertContains(response, f'name="q" value="{query}"')
+                self.assertEqual(list(response.context['page']), [photo])
+        for query in ('test woreda', '   '):
+            response = self.client.get(url, {'q': query})
+            self.assertEqual(response.context['filtered_count'], 64)
+
+    def test_keyword_matches_whole_words_and_literal_phrases(self):
+        car, parked, other = Photo_archive.objects.all()[:3]
+        car.description = 'Car'
+        parked.description = 'A parked CAR, near the hospital. መኪና።'
+        other.description = 'Healthcare, cars, a parked caravan and መኪናታት.'
+        Photo_archive.objects.bulk_update([car, parked, other], ['description'])
+        other.categories.add(PhotoCategory.objects.create(name='Carpets'))
+        url = reverse('archive-photo')
+        for query, expected in (
+            ('car', [car, parked]),
+            ('parked car', [parked]),
+            ('መኪና', [parked]),
+            ('car.*', []),
+            ('locat', []),
+            ('wored', []),
+        ):
+            with self.subTest(query=query):
+                response = self.client.get(url, {'q': query}, HTTP_HX_REQUEST='true')
+                self.assertCountEqual(response.context['page'], expected)
+
+    def test_keyword_combines_with_category_and_woreda(self):
+        selected = Photo_archive.objects.get(location='Archive Location 01')
+        other = Photo_archive.objects.get(location='Archive Location 02')
+        other.woreda = None
+        other.save(update_fields=['woreda'])
+        category = PhotoCategory.objects.get(name='Refugees')
+        category.photo_archive_set.add(selected, other, Photo_archive.objects.get(location='Archive Location 10'))
+        Photo_archive.objects.filter(pk__in=[selected.pk, other.pk]).update(description='A parked car')
+        params = {'q': 'car', 'category': category.name, 'woreda': selected.woreda_id}
+        url = reverse('archive-photo')
+        response = self.client.get(url, params, HTTP_HX_REQUEST='true')
+        self.assertTemplateUsed(response, 'public_partials/photo_archive_results.html')
+        self.assertEqual(list(response.context['page']), [selected])
+        response = self.client.get(
+            url, {**params, 'q': 'no match'}, HTTP_HX_REQUEST='true', HTTP_HX_HISTORY_RESTORE_REQUEST='true',
+        )
+        self.assertContains(response, 'name="q" value="no match"')
+        self.assertContains(response, 'No photo archives found')
+        self.assertNotContains(response, 'Load More')
+
+    def test_filtered_load_more_preserves_all_filters_without_duplicates(self):
         category = PhotoCategory.objects.get(name='Civilian Injuries')
         category.photo_archive_set.add(*Photo_archive.objects.all()[:62])
-        params = {'category': category.name, 'woreda': 'Archive Test Woreda'}
+        params = {'q': 'Archive description', 'category': category.name, 'woreda': 'Archive Test Woreda'}
         url = reverse('archive-photo')
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(url, {**params, 'page': 2, 'append': 1}, HTTP_HX_REQUEST='true')
         self.assertTemplateUsed(response, 'public_partials/photo_archive_batch.html')
         self.assertEqual(response.context['filtered_count'], 62)
         self.assertEqual(len(response.context['page']), 30)
+        self.assertContains(response, 'q=Archive+description')
         self.assertContains(response, 'category=Civilian+Injuries')
         self.assertContains(response, 'woreda=Archive+Test+Woreda')
         self.assertContains(response, 'append=1', count=1)

@@ -51,7 +51,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core import serializers
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.http import JsonResponse
 from colorama import Fore
 from django.core.mail import EmailMessage
@@ -83,7 +83,7 @@ from .atrocities import PERPETRATOR_GROUPS
 from .homepage import get_homepage_summary
 from .image_optimization import get_optimized_image_url
 from .photo_archive_management import build_photo_archive_management_payload
-from .text_search import case_insensitive_contains
+from .text_search import case_insensitive_contains, case_insensitive_whole_word
 from .video_archive_management import build_video_archive_management_payload
 from .victim_map_cache import (
     VICTIM_MAP_HTML_CACHE_TIMEOUT,
@@ -669,7 +669,6 @@ def Civilian_victim_photo_page(request):
         'page_obj': page_obj,
         'page': page_obj,
         'civilian_queryset': page_obj.object_list,
-        'can_edit_victims': can_edit_civilian_victims(request.user),
         'filtered_count': filtered_count,
         'woreda_list': get_public_woredas(),
         'atrocity_options': PUBLIC_ATROCITY_OPTIONS,
@@ -930,6 +929,7 @@ def View_webinar_discussion(request, id):
 
 @never_cache
 def Archive_photo(request):
+    query = request.GET.get('q', '').strip()
     woreda = get_public_woreda(request)
     category = request.GET.get('category', '').strip()
     if category == 'All Photographs':
@@ -939,14 +939,24 @@ def Archive_photo(request):
         photo_archives = photo_archives.filter(categories__name=category)
     if woreda:
         photo_archives = photo_archives.filter(woreda_id=woreda)
+    if query:
+        # Match any assigned category without duplicating photos in the results.
+        matching_categories = PhotoCategory.objects.filter(
+            case_insensitive_whole_word(query, 'name'), photo_archive=OuterRef('pk'),
+        )
+        photo_archives = photo_archives.filter(
+            case_insensitive_whole_word(query, 'description', 'location', 'woreda__woreda_name')
+            | Exists(matching_categories)
+        )
     page = paginate_request_queryset(request, photo_archives, PUBLIC_ARCHIVE_PAGE_SIZE)
 
     context = {
         'page': page,
         'filtered_count': page.paginator.count,
+        'q': query,
         'woreda': woreda,
         'next_querystring': build_querystring(
-            request, category=category, page=page.next_page_number(), append=None,
+            request, q=query, category=category, page=page.next_page_number(), append=None,
         ) if page.has_next() else '',
     }
     # HTMX must fetch the full page when edit links prevent a history snapshot.

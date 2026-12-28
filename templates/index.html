@@ -193,20 +193,14 @@
           {% for victim in civilian_victims %}
           {% optimized_image_url victim.picture 360 480 as victim_image_url %}
           <div class="col-xl-2 col-md-6 portfolio-item filter-app col-md-55" id="col-md-55">
-            <div style="box-shadow: none;"> 
-              <a style="font-size: 12px; font-family: interstate,sans-serif; font-weight: bold;text-decoration: none;
-              font-weight: 700; color: #003b63; display: block; text-align: center; margin-top: 20px;" href="{% url 'view-victim-info' victim.id %}" title="More Details">
-                
+            <div class="position-relative" style="box-shadow: none; margin-top: 20px;">
+              <a style="font-size: 12px; font-family: interstate,sans-serif; text-decoration: none; font-weight: 700; color: #003b63; display: block; text-align: center;" href="{% url 'view-victim-info' victim.id %}" title="More Details">
                 <div id="borderimg2">
                     <img src="{{ victim_image_url }}" class="img-fluid" style="border-radius: 0px; height: 170px; width: auto; display: block; margin-left: auto; margin-right: auto; transition: none;" id="civilian_victim" alt="Civilian Victim" loading="lazy" decoding="async">
                 </div>
-                
-              <div>
-                <h4 >
-                    {{ victim.full_name.title }}
-                </a>
-                </h4>
-              </div>
+                <h4 style="font-family: inherit; font-size: inherit; font-weight: inherit; margin-top: 20px;">{{ victim.full_name.title }}</h4>
+              </a>
+              {% include 'public_partials/victim_photo_edit_link.html' %}
             </div>
           </div>
           {% endfor %}

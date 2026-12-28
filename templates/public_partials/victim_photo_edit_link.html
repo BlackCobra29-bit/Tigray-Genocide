@@ -1,0 +1,8 @@
+{% if request.user.is_authenticated and request.user.is_superuser %}
+  <a href="{% url 'update-civilian-victim' victim.pk %}" hx-boost="false" hx-history="false"
+     class="btn btn-light rounded-circle shadow-sm position-absolute top-0 end-0 m-4 d-inline-flex align-items-center justify-content-center"
+     style="z-index: 2; width: 2.5rem; height: 2.5rem;"
+     title="Edit civilian victim" aria-label="Edit civilian victim: {{ victim.full_name }}">
+    <i class="bi bi-pencil-fill" aria-hidden="true"></i>
+  </a>
+{% endif %}
